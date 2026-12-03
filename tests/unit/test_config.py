@@ -1,0 +1,48 @@
+import pytest
+
+from irsmith.config import doctor, load_config, make_toolchain
+from irsmith.models import IrsmithError
+
+from ..conftest import CIRCT_BUILD, LLVM_BUILD, has_tool
+
+
+def test_config_file_and_env(tmp_path, fake_bin):
+    (tmp_path / "sub").mkdir()
+    (tmp_path / ".irsmith.toml").write_text(
+        f'[limits]\ntimeout_s = 30\n\n[toolchains.mine]\nbin = "{fake_bin}"\nkind = "circt"\n\n[env]\nFOO = "1"\n'
+    )
+    config = load_config(tmp_path / "sub", {"HOME": str(tmp_path), "PATH": "", "IRSMITH_STATE_DIR": str(tmp_path / "s")})
+    assert config.source == tmp_path / ".irsmith.toml"
+    assert config.limits.timeout_s == 30 and config.env == {"FOO": "1"}
+    assert config.toolchains[0].name == "mine" and config.toolchains[0].kind == "circt"
+    assert config.state_dir == tmp_path / "s"
+
+
+def test_resolve_prefers_toolchain_by_extension(tmp_path, fake_bin):
+    config = load_config(tmp_path, {"HOME": str(tmp_path), "PATH": ""})
+    llvm = make_toolchain("a", bin_dir=fake_bin, kind="llvm")
+    circt = make_toolchain("b", bin_dir=fake_bin, kind="circt")
+    config.toolchains = [llvm, circt]
+    assert config.resolve("opt")[0] is llvm
+    assert config.resolve("opt", input_path=tmp_path / "x.mlir")[0] is circt
+    assert config.resolve("opt", toolchain="b")[0] is circt
+    with pytest.raises(IrsmithError) as e:
+        config.resolve("llc")
+    assert e.value.info.code == "tool_not_found"
+
+
+@pytest.mark.anyio
+@pytest.mark.skipif(not has_tool(LLVM_BUILD, "opt"), reason="no LLVM build")
+async def test_doctor_finds_real_llvm_build(tmp_path):
+    env = {"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", "IRSMITH_LLVM_BUILD": str(LLVM_BUILD)}
+    if has_tool(CIRCT_BUILD, "circt-opt"):
+        env["IRSMITH_CIRCT_BUILD"] = str(CIRCT_BUILD)
+    config = load_config(tmp_path, env)
+    report = await doctor(config, 0, 0)
+    llvm = report.toolchains[0]
+    assert llvm.name == "llvm" and llvm.assertions is True and llvm.generator == "Ninja"
+    assert {"opt", "llvm-reduce", "FileCheck"} <= set(llvm.tools)
+    assert llvm.version and "LLVM version" in llvm.version
+    assert llvm.git_rev and len(llvm.git_rev) == 12
+    assert report.optional["alive_tv"].found is False and report.optional["alive_tv"].install_hint
+    assert report.optional["cvise"].found is False
