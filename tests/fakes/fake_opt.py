@@ -7,7 +7,6 @@ Children write their pid to $FAKE_PID_FILE.
 """
 
 import os
-import signal
 import subprocess
 import sys
 import time
@@ -79,7 +78,19 @@ def crash(text: str, out) -> None:
         frames = MLIR_FRAMES
     out.write(msg + head + stack + frames.format(a=salt))
     out.flush()
-    os.abort()
+    die("ABRT")
+
+
+def die(sig: str) -> None:
+    """Die from `sig` without crashing Python itself.
+
+    A crash inside Python.app makes macOS show a "Python quit unexpectedly"
+    dialog. Exec /bin/sh in this same process and signal that instead, so the
+    parent still sees this pid killed by the signal.
+    """
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os.execv("/bin/sh", ["sh", "-c", f"kill -{sig} $$"])
 
 
 def spawn(escape: bool) -> None:
@@ -123,11 +134,11 @@ def main(args: list[str]) -> None:
     if "SEGV" in text:
         err.write("Stack dump:\n0.\tProgram arguments: opt x.ll\n" + GLIBC_FRAMES.format(a="00").replace("abort", "foo"))
         err.flush()
-        os.kill(os.getpid(), signal.SIGSEGV)
+        die("SEGV")
     if "UNREACHABLE" in text:
         err.write("Unknown opcode in fold!\nUNREACHABLE executed at /src/llvm/lib/Analysis/ConstantFolding.cpp:1234!\n")
         err.flush()
-        os.abort()
+        die("ABRT")
     if "FATAL" in text:
         err.write("LLVM ERROR: Cannot select: 0x7f8a1c0: i64 = fancy_op 0x7f8a2d0\n")
         sys.exit(1)
