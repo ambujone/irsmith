@@ -85,3 +85,26 @@ async def test_reduce_real_opt_crash_with_llvm_reduce(real_app):
     assert result["signature"]["pass"] == "trigger-crash-function"
     assert result["reduced"]["lines"] < result["original"]["lines"] // 10
     assert result["reproducer"].count("define") == 1
+
+
+@pytest.mark.skipif(not has_tool(CIRCT_BUILD, "circt-reduce"), reason="no CIRCT build")
+@pytest.mark.circt
+async def test_reduce_with_real_circt_reduce(real_app, tmp_path):
+    source = tmp_path / "m.mlir"
+    source.write_text("".join(
+        f"func.func @f{i}(%a: i32) -> i32 {{\n  %c = arith.constant {i} : i32\n  %b = arith.addi %a, %c : i32\n"
+        f"  return %b : i32\n}}\n" for i in range(4)))
+    oracle = OracleRequest(kind="custom", custom_command=["circt-opt", "{input}", "-o", "/dev/null"])
+    async with anyio.create_task_group() as tg:
+        real_app.jobs = JobManager(tg, max_heavy=1, disk_quota_mb=512)
+        job_dir = real_app.store.new_job("reduce")
+        status = await real_app.jobs.start(
+            job_dir, "reduce", lambda job: reduce(real_app, job, str(source), [], oracle, "auto", 1),
+            budget_s=300, wait_s=55)
+        if status.state == "running":
+            status = await real_app.jobs.wait(status.job_id, 300)
+        tg.cancel_scope.cancel()
+    assert status.state == "succeeded", status.error
+    result = status.result
+    assert result["reducer"] == "circt-reduce" and result["verify"]["reproduces"]
+    assert result["reduced"]["bytes"] < result["original"]["bytes"] // 4
