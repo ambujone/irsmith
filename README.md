@@ -1,0 +1,77 @@
+# irsmith
+
+irsmith is an MCP server that lets coding agents debug LLVM, MLIR and CIRCT tools using your own local builds. It runs a compiler command and reads the crash signature, shrinks a crashing input to a small reproducer, and shows which pass changed the IR and how.
+
+Status: early (v0.1). Tested on macOS (Apple silicon) only. The Linux code paths (RLIMIT_AS, parent-death signal) have not been run yet.
+
+## Quickstart
+
+```sh
+git clone <this repo> irsmith && cd irsmith && uv sync
+export IRSMITH_LLVM_BUILD=/path/to/llvm-project/build
+claude mcp add irsmith -- uv --directory "$PWD" run irsmith
+```
+
+Any MCP client that can launch a stdio server works the same way: the command is `uv --directory /path/to/irsmith run irsmith`. Ask the agent to call `doctor` first. It lists the toolchains and tools it found.
+
+## Tools
+
+| Tool | What it does |
+|---|---|
+| `doctor` | Lists toolchains (version, git revision, assertions on or off), optional tools (alive-tv, cvise, gh) and state dir usage. |
+| `run` | Runs one command under time, memory and output limits. Returns the exit status, peak memory and a crash signature: kind, message, pass, function and top stack frames, with a stable id. |
+| `diff_passes` | Runs a pipeline with `opt -print-changed`, or with `--mlir-print-ir-after-all --mlir-print-ir-after-change` for `mlir-opt` and `circt-opt`, and returns one diff hunk per pass that changed the IR, within a token budget. |
+| `reduce` | Shrinks a crashing `.ll`, `.bc` or `.mir` file with llvm-reduce, or a `.mlir` file with circt-reduce. Each candidate must crash with the same signature as the original, so the reducer cannot drift to a different bug. Runs as a job. |
+| `job_status`, `job_cancel` | Follow or stop a `reduce` job. Calls wait at most 55 seconds, because many clients drop longer calls. |
+| `read_artifact` | Reads part of a stored output (stderr, IR dumps, the reduced file) by handle, with offset, limit and grep. |
+
+Commands are argv arrays, never shell strings. The first element must be a tool found in a configured toolchain, such as `opt` or `circt-opt`. Use `{input}`, `{out}` and `{tmp}` as placeholders.
+
+## Configuration
+
+Environment variables: `IRSMITH_LLVM_BUILD`, `IRSMITH_CIRCT_BUILD`, `IRSMITH_STATE_DIR` (default `~/.cache/irsmith`), `IRSMITH_ALIVE_TV` and `IRSMITH_CONFIG`. Without them, irsmith looks for Homebrew LLVM, `/usr/lib/llvm-*` and tools on `PATH`.
+
+The config file is `$IRSMITH_CONFIG`, else `.irsmith.toml` in the working directory or a parent, else `~/.config/irsmith/config.toml`:
+
+```toml
+[limits]
+timeout_s = 120
+memory_mb = 8192
+disk_quota_mb = 4096
+max_heavy_jobs = 2
+
+[toolchains.llvm]
+build_dir = "/path/to/llvm-project/build"
+
+[toolchains.circt]
+build_dir = "/path/to/circt/build"
+
+[env]
+# extra variables passed to every child
+```
+
+## Safety
+
+- Every child runs in its own process group. Timeouts, cancellation and server shutdown kill the whole tree, including children that called `setsid`.
+- Memory is limited by sampling the tree's RSS once a second, because macOS ignores memory rlimits.
+- Children get an allowlisted environment (`PATH`, `HOME`, `LANG`, `CCACHE_*` and your `[env]` table). Tokens in the server's environment are not passed on.
+- Output streams are capped at 64 MiB each. Each job has a disk quota, and the state dir is capped at 10 GiB, with the oldest finished jobs removed first.
+- If the server dies, the next one kills the process groups it left behind.
+
+## Planned
+
+Not done yet:
+
+- `prove`: check a transformation with Alive2. The `reduce` oracle for miscompiles also needs it.
+- `bisect`: find the commit that introduced a crash, in a local build.
+- `find_duplicates`: search the issue tracker (read-only) for the same crash.
+- cvise for C and C++ inputs, and `.fir` input for circt-reduce.
+- Testing on Linux.
+
+## Development
+
+```sh
+uv run pytest
+```
+
+The integration tests use the builds in `IRSMITH_LLVM_BUILD` and `IRSMITH_CIRCT_BUILD` and are skipped when those are missing.

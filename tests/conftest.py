@@ -13,8 +13,8 @@ from irsmith.store import Store
 
 FAKES = Path(__file__).parent / "fakes"
 FIXTURES = Path(__file__).parent / "fixtures"
-LLVM_BUILD = Path(os.environ.get("IRSMITH_LLVM_BUILD", "/path/to/llvm-project/build"))
-CIRCT_BUILD = Path(os.environ.get("IRSMITH_CIRCT_BUILD", "/path/to/circt/build"))
+LLVM_BUILD = Path(os.environ.get("IRSMITH_LLVM_BUILD", "/nonexistent"))
+CIRCT_BUILD = Path(os.environ.get("IRSMITH_CIRCT_BUILD", "/nonexistent"))
 
 
 def has_tool(build: Path, tool: str) -> bool:
