@@ -1,7 +1,7 @@
 import pytest
 
 from irsmith.config import doctor, load_config, make_toolchain
-from irsmith.models import IrsmithError
+from irsmith.errors import IrsmithError
 
 from ..conftest import CIRCT_BUILD, LLVM_BUILD, has_tool
 

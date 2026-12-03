@@ -9,7 +9,8 @@ from pathlib import Path
 import anyio
 
 from .config import Config, Toolchain
-from .models import IrsmithError
+from .jobs import JobManager
+from .errors import IrsmithError
 from .proc import GroupRegistry, RunResult, run
 from .store import JobDir, Store
 
@@ -47,6 +48,7 @@ class App:
     store: Store
     registry: GroupRegistry | None
     light: anyio.Semaphore
+    jobs: JobManager | None = None
 
     async def run_tool(self, job: JobDir, argv: list[str], *, toolchain: Toolchain | None, name: str,
                        timeout_s: float | None = None, env: dict[str, str] | None = None) -> RunResult:

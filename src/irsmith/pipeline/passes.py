@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from ..app import App, existing_file
-from ..models import DiffPassesOutput, IrsmithError
+from ..models import DiffPassesOutput
+from ..errors import IrsmithError
 from .diff import pass_changes
 from .dumps import parse_llvm, parse_mlir
 

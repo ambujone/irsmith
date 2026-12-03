@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import json
 from typing import Literal
 
-from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel, ConfigDict, Field
 
 ErrorCode = Literal[
@@ -30,14 +28,6 @@ class ErrorInfo(BaseModel):
     code: ErrorCode
     message: str
     hint: str | None = None
-
-
-class IrsmithError(ToolError):
-    """An anticipated failure. Clients receive the JSON form of `info`."""
-
-    def __init__(self, code: ErrorCode, message: str, hint: str | None = None):
-        self.info = ErrorInfo(code=code, message=message, hint=hint)
-        super().__init__(json.dumps(self.info.model_dump(exclude_none=True)))
 
 
 class Model(BaseModel):

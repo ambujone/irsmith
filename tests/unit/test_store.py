@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from irsmith.models import IrsmithError
+from irsmith.errors import IrsmithError
 from irsmith.store import Store
 
 

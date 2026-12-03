@@ -1,6 +1,6 @@
 import pytest
 
-from irsmith.models import IrsmithError
+from irsmith.errors import IrsmithError
 from irsmith.pipeline.diff import CHARS_PER_TOKEN, pass_changes
 from irsmith.pipeline.dumps import parse_llvm
 from irsmith.pipeline.passes import diff_passes

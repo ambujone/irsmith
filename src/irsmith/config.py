@@ -12,7 +12,8 @@ from typing import Literal
 
 import anyio
 
-from .models import DoctorOutput, IrsmithError, OptionalTool, StateDirInfo, ToolchainInfo
+from .models import DoctorOutput, OptionalTool, StateDirInfo, ToolchainInfo
+from .errors import IrsmithError
 from .proc import Limits
 
 ToolchainKind = Literal["llvm", "circt", "mlir"]

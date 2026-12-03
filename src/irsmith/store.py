@@ -13,7 +13,8 @@ import shutil
 import time
 from pathlib import Path
 
-from .models import IrsmithError, ReadArtifactOutput
+from .models import ReadArtifactOutput
+from .errors import IrsmithError
 
 _JOB_ID = re.compile(r"[a-z]-[0-9a-f]{6}")
 _HANDLE = re.compile(r"art:([a-z]-[0-9a-f]{6})/([\w.\-/]+)")
