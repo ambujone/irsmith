@@ -1,0 +1,231 @@
+"""Tool inputs, outputs and error codes shared by every module."""
+
+from __future__ import annotations
+
+import json
+from typing import Literal
+
+from mcp.server.mcpserver.exceptions import ToolError
+from pydantic import BaseModel, ConfigDict, Field
+
+ErrorCode = Literal[
+    "invalid_argument",
+    "not_found",
+    "tool_not_found",
+    "optional_tool_missing",
+    "not_reproducible",
+    "unsupported_input",
+    "dirty_tree",
+    "bisect_in_progress",
+    "timeout",
+    "oom",
+    "disk_quota",
+    "ir_parse_mismatch",
+    "rate_limited",
+    "internal",
+]
+
+
+class ErrorInfo(BaseModel):
+    code: ErrorCode
+    message: str
+    hint: str | None = None
+
+
+class IrsmithError(ToolError):
+    """An anticipated failure. Clients receive the JSON form of `info`."""
+
+    def __init__(self, code: ErrorCode, message: str, hint: str | None = None):
+        self.info = ErrorInfo(code=code, message=message, hint=hint)
+        super().__init__(json.dumps(self.info.model_dump(exclude_none=True)))
+
+
+class Model(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, serialize_by_alias=True)
+
+
+# Crash signatures
+
+CrashKind = Literal[
+    "assertion",
+    "unreachable",
+    "fatal_error",
+    "signal",
+    "verifier_error",
+    "mlir_diagnostic",
+    "parse_error",
+    "error_exit",
+    "timeout",
+    "oom",
+    "clean",
+]
+MatchMode = Literal["strict", "default", "loose"]
+
+
+class CrashReport(Model):
+    """What a tool's stderr and exit status say about how it failed."""
+
+    kind: CrashKind
+    message: str | None = None
+    where: str | None = Field(None, description="Source file basename of the assertion or unreachable.")
+    line: int | None = None
+    pass_name: str | None = Field(None, alias="pass")
+    function: str | None = None
+    frames: list[str] = []
+    exit_code: int | None = None
+    signal: str | None = None
+
+
+class Signature(Model):
+    id: str = Field(description="Stable key of the crash in default match mode, as sig:<8 hex>.")
+    kind: CrashKind
+    message: str | None = None
+    where: str | None = None
+    line: int | None = None
+    pass_name: str | None = Field(None, alias="pass")
+    function: str | None = None
+    top_frames: list[str] = []
+    signal: str | None = None
+
+
+# doctor
+
+
+class ToolchainInfo(Model):
+    name: str
+    kind: Literal["llvm", "circt", "mlir"]
+    bin: str
+    source_dir: str | None = None
+    version: str | None = None
+    git_rev: str | None = None
+    assertions: bool | None = None
+    generator: str | None = None
+    tools: list[str]
+
+
+class OptionalTool(Model):
+    found: bool
+    path: str | None = None
+    install_hint: str | None = None
+
+
+class StateDirInfo(Model):
+    path: str
+    bytes: int
+    jobs: int
+
+
+class DoctorOutput(Model):
+    config_file: str | None
+    toolchains: list[ToolchainInfo]
+    optional: dict[str, OptionalTool]
+    state_dir: StateDirInfo
+    warnings: list[str]
+
+
+# run
+
+
+class RunOutput(Model):
+    exit_code: int | None
+    signal: str | None
+    timed_out: bool
+    oom_killed: bool
+    duration_s: float
+    peak_rss_mb: float | None = Field(description="Sampled about once a second; null when the run ended first.")
+    signature: Signature | None = None
+    stderr_excerpt: list[str]
+    output_truncated: bool
+    artifacts: dict[str, str]
+
+
+# read_artifact
+
+
+class ReadArtifactOutput(Model):
+    lines: list[str]
+    next_offset: int | None = None
+    total_lines: int
+    truncated: bool
+
+
+# jobs
+
+JobState = Literal["running", "succeeded", "failed", "cancelled", "timed_out"]
+
+
+class Progress(Model):
+    phase: str
+    fraction: float | None = None
+    message: str | None = None
+
+
+class JobStatus(Model):
+    job_id: str
+    kind: str
+    state: JobState
+    progress: Progress
+    elapsed_s: float
+    result: dict | None = None
+    error: ErrorInfo | None = None
+    next: list[str] = []
+
+
+# reduce
+
+OracleKind = Literal["crash", "alive2", "custom"]
+
+
+class OracleRequest(Model):
+    kind: OracleKind = "crash"
+    match: MatchMode = "default"
+    custom_command: list[str] | None = Field(
+        None, description="For kind=custom: argv whose exit 0 means interesting. Use {input} for the candidate."
+    )
+
+
+class FileSize(Model):
+    lines: int
+    bytes: int
+
+
+class Verification(Model):
+    reproduces: bool
+    signal: str | None
+    runs: int
+
+
+class ReduceResult(Model):
+    reducer: str
+    toolchain: str | None
+    signature: Signature | None
+    original: FileSize
+    reduced: FileSize
+    tests_run: int
+    rejected_other_signature: int
+    reproducer: str | None = Field(description="The reduced file, inline when it has 60 lines or fewer.")
+    verify: Verification
+    artifacts: dict[str, str]
+    paths: dict[str, str]
+
+
+# diff_passes
+
+
+class PassChange(Model):
+    idx: int = Field(description="Position of the pass in the order passes ran.")
+    pass_name: str = Field(alias="pass")
+    scope: str | None
+    added: int
+    removed: int
+    hunk: str | None = None
+
+
+class DiffPassesOutput(Model):
+    passes_run: int | None = Field(description="Null when the tool does not report unchanged passes (MLIR).")
+    passes_changed: int
+    changes: list[PassChange]
+    omitted_hunks: int
+    truncated: bool
+    notes: list[str] = []
+    artifacts: dict[str, str]
