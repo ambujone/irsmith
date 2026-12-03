@@ -13,16 +13,19 @@ from pydantic import Field
 
 from . import config as config_module
 from .app import App
-from .models import DiffPassesOutput, DoctorOutput, ReadArtifactOutput, RunOutput
+from .jobs import MAX_WAIT_S, JobManager
+from .models import DiffPassesOutput, DoctorOutput, JobStatus, OracleRequest, ReadArtifactOutput, RunOutput
 from .pipeline.passes import diff_passes as diff_passes_impl
 from .pipeline.run import run_command
+from .reduce.driver import reduce as reduce_impl
 from .proc import GroupRegistry, reap_orphans
 from .store import Store
 
 INSTRUCTIONS = """\
 Tools for debugging compilers built on LLVM, MLIR and CIRCT, run against the user's local builds.
 Start with doctor to see which toolchains and tools are available. Use run to reproduce a crash and get its
-signature, and diff_passes to see which pass changed the IR and how. Large outputs come back as handles
+signature, reduce to shrink a crashing input to a small reproducer, and diff_passes to see which pass changed
+the IR and how. reduce runs as a job: if it returns state "running", poll job_status. Large outputs come back as handles
 (art:<job>/<name>); read them with read_artifact. Commands are argv arrays whose first element is a tool name
 such as opt or circt-opt. Placeholders: {input}, {out}, {tmp}."""
 
@@ -34,6 +37,12 @@ def _current() -> App:
     return _app
 
 
+def _jobs() -> JobManager:
+    jobs = _current().jobs
+    assert jobs is not None
+    return jobs
+
+
 @asynccontextmanager
 async def lifespan(_: MCPServer) -> AsyncIterator[None]:
     global _app
@@ -42,9 +51,12 @@ async def lifespan(_: MCPServer) -> AsyncIterator[None]:
     procs = config.state_dir / "procs"
     await reap_orphans(procs)
     registry = await GroupRegistry.create(procs)
-    _app = App(config=config, store=store, registry=registry, light=anyio.Semaphore(4))
     try:
-        yield
+        async with anyio.create_task_group() as tg:
+            jobs = JobManager(tg, max_heavy=config.max_heavy_jobs, disk_quota_mb=config.disk_quota_mb)
+            _app = App(config=config, store=store, registry=registry, light=anyio.Semaphore(4), jobs=jobs)
+            yield
+            tg.cancel_scope.cancel()
     finally:
         registry.kill_all()
         registry.path.unlink(missing_ok=True)
@@ -97,6 +109,38 @@ async def diff_passes(
 ) -> DiffPassesOutput:
     """Run a pipeline and show, pass by pass, which passes changed the IR, as unified diff hunks."""
     return await diff_passes_impl(_current(), input, pipeline, tool, toolchain, function, extra_args or [], max_tokens, context)
+
+
+@mcp.tool()
+async def reduce(
+    input: Annotated[str, Field(description="Path to the crashing .ll/.bc/.mir (llvm-reduce) or .mlir (circt-reduce) file.")],
+    command: Annotated[list[str], Field(description="argv that crashes on the input, with {input} for the file.")],
+    oracle: OracleRequest | None = None,
+    reducer: Annotated[str, Field(description="auto, llvm-reduce or circt-reduce.")] = "auto",
+    budget_s: Annotated[float, Field(gt=0, le=24 * 3600)] = 1800,
+    jobs: Annotated[int | None, Field(ge=1, le=64, description="Reducer worker count.")] = None,
+    wait_s: Annotated[float, Field(ge=0, le=MAX_WAIT_S)] = 50,
+) -> JobStatus:
+    """Shrink a crashing input while it keeps crashing with the same signature. Runs as a job."""
+    app = _current()
+    request = oracle or OracleRequest()
+    job_dir = app.store.new_job("reduce")
+    return await _jobs().start(
+        job_dir, "reduce", lambda job: reduce_impl(app, job, input, command, request, reducer, jobs),
+        budget_s=budget_s, wait_s=wait_s,
+    )
+
+
+@mcp.tool()
+async def job_status(job_id: str, wait_s: Annotated[float, Field(ge=0, le=MAX_WAIT_S)] = 0) -> JobStatus:
+    """Return a job's state, waiting up to wait_s for it to finish."""
+    return await _jobs().wait(job_id, wait_s)
+
+
+@mcp.tool()
+async def job_cancel(job_id: str) -> JobStatus:
+    """Cancel a job. Returns after its processes are gone."""
+    return await _jobs().cancel(job_id)
 
 
 def main() -> None:

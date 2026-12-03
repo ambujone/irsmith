@@ -3,9 +3,12 @@ import pytest
 
 from irsmith.app import App
 from irsmith.config import Config, make_toolchain
+from irsmith.jobs import JobManager
+from irsmith.models import OracleRequest
 from irsmith.pipeline.passes import diff_passes
 from irsmith.pipeline.run import run_command
 from irsmith.proc import Limits
+from irsmith.reduce.driver import reduce
 from irsmith.store import Store
 
 from ..conftest import CIRCT_BUILD, FIXTURES, LLVM_BUILD, has_tool
@@ -59,3 +62,26 @@ async def test_diff_passes_real_circt_opt(real_app, tmp_path):
     assert out.passes_run is None
     assert [c.pass_name for c in out.changes] == ["canonicalize"]
     assert "arith.addi" in out.changes[0].hunk and out.changes[0].removed >= 2
+
+
+@pytest.mark.skipif(not has_tool(LLVM_BUILD, "llvm-reduce"), reason="no LLVM build")
+@pytest.mark.llvm
+async def test_reduce_real_opt_crash_with_llvm_reduce(real_app):
+    command = ["opt", "-passes=trigger-crash-function", "-disable-output", "{input}"]
+    async with anyio.create_task_group() as tg:
+        real_app.jobs = JobManager(tg, max_heavy=1, disk_quota_mb=512)
+        job_dir = real_app.store.new_job("reduce")
+        source = FIXTURES / "many_functions.ll"
+        status = await real_app.jobs.start(
+            job_dir, "reduce", lambda job: reduce(real_app, job, str(source), command, OracleRequest(), "auto", 2),
+            budget_s=300, wait_s=55)
+        if status.state == "running":
+            status = await real_app.jobs.wait(status.job_id, 300)
+        tg.cancel_scope.cancel()
+    assert status.state == "succeeded", status.error
+    result = status.result
+    print(status.model_dump_json(indent=1))
+    assert result["reducer"] == "llvm-reduce" and result["verify"]["reproduces"]
+    assert result["signature"]["pass"] == "trigger-crash-function"
+    assert result["reduced"]["lines"] < result["original"]["lines"] // 10
+    assert result["reproducer"].count("define") == 1
