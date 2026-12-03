@@ -1,0 +1,6 @@
+../bad.mlir:3:10: error: use of value '%0' expects different type than prior uses: 'i32' vs 'i64'
+  return %0 : i32
+         ^
+../bad.mlir:2:3: note: prior use here
+  %0 = arith.constant 1 : i64
+  ^

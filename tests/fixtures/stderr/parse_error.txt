@@ -1,0 +1,3 @@
+/build/bin/opt: ../bad.ll:2:11: error: '%x' defined with type 'i32' but expected 'i64'
+  ret i64 %x
+          ^

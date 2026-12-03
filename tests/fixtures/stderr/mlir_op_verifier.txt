@@ -1,0 +1,4 @@
+bad_verify.mlir:3:3: error: 'func.return' op has 0 operands, but enclosing function (@f) returns 1
+  return
+  ^
+bad_verify.mlir:3:3: note: see current operation: "func.return"() : () -> ()
