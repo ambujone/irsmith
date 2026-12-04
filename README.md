@@ -8,7 +8,7 @@ Status: early (v0.1). Tested on macOS (Apple silicon) and Linux, with Python 3.1
 
 ## Demo
 
-[demo/pr248058.ll](demo/pr248058.ll) is the C test from [llvm/llvm-project#248058](https://github.com/llvm/llvm-project/issues/248058), an open LICM crash, compiled to IR at -O0. [demo/run_demo.py](demo/run_demo.py) drives irsmith over MCP stdio the way an agent would. One run, against an LLVM build with assertions from 2026-12-03, on an M4 Mac with other jobs running:
+[demo/pr248058.ll](https://github.com/ambujone/irsmith/blob/main/demo/pr248058.ll) is the C test from [llvm/llvm-project#248058](https://github.com/llvm/llvm-project/issues/248058), an open LICM crash, compiled to IR at -O0. [demo/run_demo.py](https://github.com/ambujone/irsmith/blob/main/demo/run_demo.py) drives irsmith over MCP stdio the way an agent would. One run, against an LLVM build with assertions from 2026-12-03, on an M4 Mac with other jobs running:
 
 ```
 $ uv run python demo/run_demo.py --build $IRSMITH_LLVM_BUILD
@@ -21,7 +21,7 @@ find_duplicates   7.8s  #248058 0.63 open    [LICM] Crash at -O2 and above: Asse
                         #156334 0.62 closed  Assertion `L->isRecursivelyLCSSAForm(LAR.DT, LI) && "Loops must remain...`
 ```
 
-The full transcript, with the reduced file, is in [demo/README.md](demo/README.md).
+The full transcript, with the reduced file, is in [demo/README.md](https://github.com/ambujone/irsmith/blob/main/demo/README.md).
 
 ## Quickstart
 
