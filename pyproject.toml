@@ -3,6 +3,8 @@ name = "irsmith"
 version = "0.1.0"
 description = "MCP server that helps coding agents debug LLVM, MLIR and CIRCT crashes and pass pipelines"
 readme = "README.md"
+license = "MIT OR Apache-2.0"
+license-files = ["LICENSE-MIT", "LICENSE-APACHE"]
 authors = [
     { name = "Ambuj Agrawal", email = "ambujone@gmail.com" }
 ]

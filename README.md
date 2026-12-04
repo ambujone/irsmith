@@ -77,3 +77,7 @@ uv run pytest
 ```
 
 The integration tests use the builds in `IRSMITH_LLVM_BUILD` and `IRSMITH_CIRCT_BUILD` and are skipped when those are missing.
+
+## License
+
+MIT or Apache-2.0, at your option.
