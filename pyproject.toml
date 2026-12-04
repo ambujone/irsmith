@@ -47,7 +47,8 @@ packages = ["src/irsmith"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["llvm: needs the LLVM build in IRSMITH_LLVM_BUILD", "circt: needs the CIRCT build in IRSMITH_CIRCT_BUILD"]
+markers = ["llvm: needs the LLVM build in IRSMITH_LLVM_BUILD", "circt: needs the CIRCT build in IRSMITH_CIRCT_BUILD",
+           "clang: needs a clang, from IRSMITH_LLVM_BUILD or on PATH"]
 
 [dependency-groups]
 dev = [

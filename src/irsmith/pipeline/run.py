@@ -38,8 +38,8 @@ async def run_command(app: App, command: list[str], input: str | None, toolchain
 
 
 async def run_in_job(app: App, job: JobDir, argv: list[str], chain: Toolchain | None, tool: str, timeout_s: float,
-                     name: str = "run") -> tuple[RunOutput, CrashReport]:
-    """Run argv in `job`, classify how it ended and remember its signature for find_duplicates."""
+                     name: str = "run", remember: bool = True) -> tuple[RunOutput, CrashReport]:
+    """Run argv in `job` and classify how it ended. With `remember`, find_duplicates can look the signature up."""
     async with app.light:
         result = await app.run_tool(job, argv, toolchain=chain, name=name, timeout_s=timeout_s)
     stderr = result.stderr.read_text(errors="replace")
@@ -50,7 +50,7 @@ async def run_in_job(app: App, job: JobDir, argv: list[str], chain: Toolchain | 
     if job.file("out").exists():
         artifacts["out"] = job.handle("out")
     signature = None if report.kind == "clean" else Signature.from_report(report)
-    if signature:
+    if signature and remember:
         app.store.remember_signature(signature, tool=tool, github_repo=chain.github_repo if chain else None,
                                      stderr=artifacts["stderr"])
     out = RunOutput(

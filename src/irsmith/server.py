@@ -17,9 +17,10 @@ from . import config as config_module
 from .app import App
 from .bisect.driver import bisect as bisect_impl
 from .bisect.git import recover_sessions
+from .clang.crash import inspect as inspect_clang_crash, reduce_crash
 from .jobs import MAX_WAIT_S, JobManager
-from .models import (BisectOracle, DiffPassesOutput, DoctorOutput, FindDuplicatesOutput, JobStatus, OracleRequest,
-                     ReadArtifactOutput, RunOutput)
+from .models import (BisectOracle, ClangCrashOutput, DiffPassesOutput, DoctorOutput, FindDuplicatesOutput, JobStatus,
+                     OracleRequest, ReadArtifactOutput, RunOutput)
 from .pipeline.passes import diff_passes as diff_passes_impl
 from .pipeline.run import run_command
 from .reduce.driver import reduce as reduce_impl
@@ -33,7 +34,9 @@ Start with doctor to see which toolchains and tools are available. Use run to re
 signature, reduce to shrink a crashing input to a small reproducer, and diff_passes to see which pass changed
 the IR and how. Before filing a bug, find_duplicates searches GitHub issues (read-only) for the same crash.
 bisect finds the commit that introduced or fixed a crash by rebuilding the user's
-Ninja build at each step. reduce and bisect run as jobs: if one returns state "running", poll job_status. Large outputs come back as handles
+Ninja build at each step. When clang crashes and prints a preprocessed source and run script, from_clang_crash
+reruns the script's -cc1 command, says whether the crash is in the frontend or in LLVM, and can reduce it.
+reduce and bisect run as jobs: if one returns state "running", poll job_status. Large outputs come back as handles
 (art:<job>/<name>); read them with read_artifact. Commands are argv arrays whose first element is a tool name
 such as opt or circt-opt. Placeholders: {input}, {out}, {tmp}."""
 
@@ -142,6 +145,36 @@ async def reduce(
         job_dir, "reduce", lambda job: reduce_impl(app, job, input, command, request, reducer, jobs),
         budget_s=budget_s, wait_s=wait_s,
     )
+
+
+@mcp.tool()
+async def from_clang_crash(
+    script: Annotated[str | None, Field(description="The run script (.sh) that clang printed after it crashed.")] = None,
+    stderr: Annotated[str | None, Field(description="Instead of script: clang's crash output, which names the script.")] = None,
+    source: Annotated[str | None, Field(description="The preprocessed source clang printed. Default: the file the script names, next to it.")] = None,
+    toolchain: Annotated[str | None, Field(description="Run the command with this toolchain's clang instead of the one the script names.")] = None,
+    reduce: Annotated[bool, Field(description="Also start a job that reduces the crash, as reported in reducer.")] = False,
+    reducer: Literal["auto", "llvm-reduce", "cvise"] = "auto",
+    timeout_s: Annotated[float, Field(gt=0, le=3600)] = 120,
+    budget_s: Annotated[float, Field(gt=0, le=24 * 3600)] = 1800,
+    jobs: Annotated[int | None, Field(ge=1, le=64, description="Reducer worker count.")] = None,
+    wait_s: Annotated[float, Field(ge=0, le=MAX_WAIT_S)] = 30,
+) -> ClangCrashOutput:
+    """Rerun the -cc1 command from a clang crash report and return its signature, and whether the crash is in the
+    frontend or in LLVM. With reduce, starts a job: llvm-reduce on IR emitted with -disable-llvm-passes when that IR
+    crashes the same way, else cvise on the source."""
+    app = _current()
+    started = anyio.current_time()
+    out, plan, problem = await inspect_clang_crash(app, script, source, stderr, toolchain, reducer, timeout_s)
+    if reduce:
+        if plan is None:
+            assert problem is not None
+            raise problem
+        job_dir = app.store.new_job("reduce")
+        wait = max(0.0, min(wait_s, MAX_WAIT_S - (anyio.current_time() - started)))
+        out.job = await _jobs().start(job_dir, "reduce", lambda job: reduce_crash(app, job, plan, jobs),
+                                      budget_s=budget_s, wait_s=wait)
+    return out
 
 
 @mcp.tool()

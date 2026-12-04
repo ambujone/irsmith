@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shlex
 import shutil
 from pathlib import Path
 
@@ -31,9 +32,9 @@ def _size(path: Path) -> FileSize:
 def _pick_reducer(app: App, path: Path, reducer: str, chain: Toolchain | None) -> tuple[str, Path]:
     name = _REDUCERS.get(path.suffix) if reducer == "auto" else reducer
     if name is None:
-        if path.suffix in (".c", ".cc", ".cpp") and not shutil.which("cvise"):
-            raise IrsmithError("optional_tool_missing", "reducing C and C++ needs cvise, which is not installed",
-                               hint="brew install cvise, or apt install cvise")
+        if path.suffix in (".c", ".cc", ".cpp", ".i", ".ii"):
+            raise IrsmithError("unsupported_input", "reduce does not take C or C++ files",
+                               hint="for a clang crash, call from_clang_crash with reduce = true, which uses cvise")
         raise IrsmithError("unsupported_input", f"no reducer for {path.suffix or 'this'} files yet",
                            hint="llvm-reduce handles .ll/.bc/.mir and circt-reduce handles .mlir")
     preferred = chain.name if chain and name in chain.tools else None
@@ -44,6 +45,14 @@ def _pick_reducer(app: App, path: Path, reducer: str, chain: Toolchain | None) -
 def _reducer_argv(name: str, exe: Path, test: Path, source: Path, out: Path, jobs: int) -> list[str]:
     if name == "llvm-reduce":
         return [str(exe), f"--test={test}", f"-j={jobs}", str(source), "-o", str(out)]
+    if name == "cvise":
+        # cvise reduces `out` in place. It runs the test with no arguments, in a directory that holds the
+        # candidate under the same file name.
+        shutil.copyfile(source, out)
+        wrapper = test.with_name("cvise-test.sh")
+        wrapper.write_text(f"#!/bin/sh\nexec {shlex.quote(str(test))} {shlex.quote(out.name)}\n")
+        wrapper.chmod(0o755)
+        return [str(exe), f"--n={jobs}", str(wrapper), str(out)]
     return [str(exe), str(source), f"--test={test}", "-o", str(out)]
 
 
@@ -81,8 +90,11 @@ async def reduce(app: App, job: Job, input: str, command: list[str], oracle: Ora
 
 
 async def reduce_file(app: App, job: Job, path: Path, argv: list[str], chain: Toolchain | None, oracle: OracleRequest,
-                      name: str, reducer_exe: Path, jobs: int | None, *, tool: str) -> ReduceResult:
-    """Reduce `path` with the reducer `name`. argv[0] is resolved and argv has {input} for the candidate."""
+                      name: str, reducer_exe: Path, jobs: int | None, *, tool: str,
+                      expected: str | None = None) -> ReduceResult:
+    """Reduce `path` with the reducer `name`. argv[0] is resolved and argv has {input} for the candidate.
+
+    With `expected`, the input must crash with that signature key, as computed in oracle.match mode."""
     work = job.dir
     source = work.file(f"input{path.suffix}")
     shutil.copyfile(path, source)
@@ -100,6 +112,9 @@ async def reduce_file(app: App, job: Job, path: Path, argv: list[str], chain: To
     spec.timeout_s = max(2.0, 3 * slowest)
     if oracle.kind == "crash":
         spec.expect = Expect(kind=report.kind, key=signature_key(report, oracle.match), match=oracle.match)
+        if expected is not None and spec.expect.key != expected:
+            raise IrsmithError("not_reproducible", f"the input crashes, but with a different signature "
+                               f"(sig:{signature_key(report)}) than the original crash")
     test = spec.write_test(work.path)
 
     reduced = work.file(f"reduced{path.suffix}")

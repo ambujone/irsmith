@@ -23,7 +23,7 @@ LLVM_TOOLS = ["opt", "llc", "clang", "clang++", "llvm-reduce", "llvm-as", "llvm-
 CIRCT_TOOLS = ["circt-opt", "firtool", "circt-reduce", "circt-translate", "circt-verilog", "arcilator"]
 _GITHUB_REPOS = {"llvm": "llvm/llvm-project", "circt": "llvm/circt"}
 _PRIMARY = ["opt", "circt-opt", "firtool", "mlir-opt", "clang", "llc"]
-_INSTALL_HINTS = {
+INSTALL_HINTS = {
     "alive_tv": "build alive2 against the same LLVM as your opt, then set IRSMITH_ALIVE_TV or [tools] alive_tv",
     "alive_plugin": "build alive2 with the tv plugin, then set [tools] alive_plugin",
     "cvise": "brew install cvise, or apt install cvise",
@@ -232,7 +232,7 @@ async def doctor(config: Config, state_bytes: int, state_jobs: int) -> DoctorOut
         toolchains=infos,
         optional={
             name: OptionalTool(found=True, path=str(path)) if path and Path(path).exists()
-            else OptionalTool(found=False, install_hint=_INSTALL_HINTS[name])
+            else OptionalTool(found=False, install_hint=INSTALL_HINTS[name])
             for name, path in optional.items()
         },
         state_dir=StateDirInfo(path=str(config.state_dir), bytes=state_bytes, jobs=state_jobs),

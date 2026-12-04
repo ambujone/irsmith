@@ -201,6 +201,7 @@ class DiffPassesOutput(Model):
     )
     notes: list[str] = []
     artifacts: dict[str, str]
+    paths: dict[str, str] = {}
 
 
 # find_duplicates
@@ -266,3 +267,31 @@ class BisectResult(Model):
     build_dir_rebuilt: bool
     notes: list[str] = []
     artifacts: dict[str, str]
+    paths: dict[str, str] = {}
+
+
+# from_clang_crash
+
+ClangStage = Literal["frontend", "backend", "unknown"]
+
+
+class ClangCrashOutput(Model):
+    clang: str = Field(description="The clang that ran the -cc1 command.")
+    toolchain: str | None
+    clang_version: str | None = Field(None, description="From the run script's header.")
+    source: str
+    crashed: bool = Field(description="False when the -cc1 command did not crash with this clang.")
+    run: RunOutput
+    stage: ClangStage | None = Field(
+        None, description="frontend: before LLVM passes run (parsing, Sema, IR generation). backend: in the "
+                          "optimizer or code generator.")
+    stage_evidence: str | None = None
+    ir_reproduces: bool | None = Field(
+        None, description="Whether IR emitted with -emit-llvm -disable-llvm-passes crashes the same way when compiled "
+                          "with the same flags and -x ir. Null when not tried.")
+    reducer: Literal["llvm-reduce", "cvise"] | None = Field(
+        None, description="The reducer that fits: llvm-reduce on the IR, or cvise on the source.")
+    job: JobStatus | None = Field(None, description="The reduce job, when reduce = true.")
+    notes: list[str] = []
+    artifacts: dict[str, str]
+    paths: dict[str, str] = {}

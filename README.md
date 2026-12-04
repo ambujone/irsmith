@@ -1,6 +1,6 @@
 # irsmith
 
-irsmith is an MCP server that lets coding agents debug LLVM, MLIR and CIRCT tools using your own local builds. It runs a compiler command and reads the crash signature, shrinks a crashing input to a small reproducer, and shows which pass changed the IR and how.
+irsmith is an MCP server that lets coding agents debug LLVM, MLIR and CIRCT tools using your own local builds. It runs a compiler command and reads the crash signature, shrinks a crashing input to a small reproducer, and shows which pass changed the IR and how. It can also start from the report that clang prints when it crashes.
 
 <!-- mcp-name: io.github.ambujone/irsmith -->
 
@@ -52,11 +52,23 @@ Any MCP client that can launch a stdio server works the same way: the command is
 | `diff_passes` | Runs a pipeline with `opt -print-changed`, or with `--mlir-print-ir-after-all --mlir-print-ir-after-change` for `mlir-opt` and `circt-opt`, and returns one diff hunk per pass that changed the IR, within a token budget. If the tool crashes partway, it returns the passes that finished and the crash signature. |
 | `reduce` | Shrinks a crashing `.ll`, `.bc` or `.mir` file with llvm-reduce, or a `.mlir` file with circt-reduce. Each candidate must crash with the same signature as the original, so the reducer cannot drift to a different bug. Runs as a job. |
 | `bisect` | Finds the commit that introduced a crash, or with `find: "fix"` the commit that fixed it. At each step it checks out the commit, runs `ninja -C <build> <targets>` in your build dir and runs the command. A failed build or an unclear result skips the commit. Runs as a job. |
+| `from_clang_crash` | Starts from the run script that clang prints when it crashes. Reruns its `clang -cc1` command, returns the crash signature and whether the crash is in the frontend or in LLVM, and can reduce it. See [When clang crashes](https://github.com/ambujone/irsmith#when-clang-crashes). |
 | `find_duplicates` | Searches GitHub issues for the same crash, given a signature id, a stderr handle or pasted text. Runs up to 3 searches (the assertion text, the top frame, the pass) and ranks the issues by how well they match. Uses `gh` when it is logged in, else the public API. Results are cached for 24 hours. |
 | `job_status`, `job_cancel` | Follow or stop a `reduce` or `bisect` job. Calls wait at most 55 seconds, because many clients drop longer calls. |
 | `read_artifact` | Reads part of a stored output (stderr, IR dumps, the reduced file) by handle, with offset, limit and grep. |
 
 Commands are argv arrays, never shell strings. The first element must be a tool found in a configured toolchain, such as `opt` or `circt-opt`. Use `{input}`, `{out}` and `{tmp}` as placeholders.
+
+## When clang crashes
+
+When clang crashes, it prints the paths of a preprocessed source and a run script, such as `/tmp/foo-abc123.c` and `/tmp/foo-abc123.sh`. Pass the script, or the whole crash output, to `from_clang_crash`. It reruns the script's `clang -cc1` command, returns the crash signature and says where the crash is:
+
+- `backend`: in the LLVM optimizer or code generator. irsmith emits IR with the same flags plus `-emit-llvm -disable-llvm-passes`, and checks that compiling that IR with the same flags and `-x ir` crashes the same way. llvm-reduce then reduces the IR.
+- `frontend`: in parsing, Sema or IR generation. cvise reduces the preprocessed source, if it is installed.
+
+irsmith reads the stage from the stack trace when clang prints one. Unless that shows a frontend crash, it also emits the IR: if emitting it already crashes the same way, the crash is in the frontend. Apple clang prints no stack trace, so there the IR check alone decides. With `reduce: true`, the call also starts the reduce job. Each candidate must crash with the same signature, and `find_duplicates` takes the signature id as usual.
+
+irsmith runs the clang that the script names, which must be an absolute path to a file named `clang`, `clang++` or `clang-<version>`. With `toolchain` set, it runs that toolchain's clang instead.
 
 ## Configuration
 
@@ -96,7 +108,7 @@ build_dir = "/path/to/circt/build"
 Not done yet:
 
 - `prove`: check a transformation with Alive2. The `reduce` oracle for miscompiles also needs it.
-- cvise for C and C++ inputs, and `.fir` input for circt-reduce.
+- cvise in `reduce` for C and C++ files that do not come from a clang crash report, and `.fir` input for circt-reduce.
 - Testing on Linux.
 
 ## Development
@@ -105,7 +117,7 @@ Not done yet:
 uv run pytest
 ```
 
-The integration tests use the builds in `IRSMITH_LLVM_BUILD` and `IRSMITH_CIRCT_BUILD` and are skipped when those are missing.
+The integration tests use the builds in `IRSMITH_LLVM_BUILD` and `IRSMITH_CIRCT_BUILD` and are skipped when those are missing. The clang tests use the clang in `IRSMITH_LLVM_BUILD`, else the one on `PATH`.
 
 ## License
 

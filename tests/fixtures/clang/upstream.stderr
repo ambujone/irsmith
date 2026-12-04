@@ -1,0 +1,23 @@
+clang-23: /home/me/llvm-project/llvm/include/llvm/Support/Casting.h:572: decltype(auto) llvm::cast(From*) [with To = llvm::Instruction; From = llvm::Value]: Assertion `isa<To>(Val) && "cast<Ty>() argument of incompatible type!"' failed.
+PLEASE submit a bug report to https://github.com/llvm/llvm-project/issues/ and include the crash backtrace, preprocessed source, and associated run script.
+Stack dump:
+0.	Program arguments: /home/me/llvm-project/build/bin/clang-23 -cc1 -triple x86_64-unknown-linux-gnu -O2 -emit-obj bug.cpp
+1.	<eof> parser at end of file
+2.	Optimizer
+3.	Running pass "function<eager-inv>(instcombine<max-iterations=1;no-verify-fixpoint>)" on module "bug.cpp"
+4.	Running pass "instcombine<max-iterations=1;no-verify-fixpoint>" on function "_Z1fPi"
+ #0 0x000055d4c0b1c3f8 llvm::sys::PrintStackTrace(llvm::raw_ostream&, int) (/home/me/llvm-project/build/bin/clang-23+0x2a3f3f8)
+ #1 0x000055d4bf3d3a1e llvm::InstCombinerImpl::visitSelectInst(llvm::SelectInst&) (/home/me/llvm-project/build/bin/clang-23+0x12f6a1e)
+clang++: error: clang frontend command failed with exit code 134 (use -v to see invocation)
+clang version 23.0.0git (https://github.com/llvm/llvm-project.git 098e381e6b3c2f1a8d4e5f6a7b8c9d0e1f2a3b4c)
+Target: x86_64-unknown-linux-gnu
+clang++: note: diagnostic msg: 
+********************
+
+PLEASE ATTACH THE FOLLOWING CRASH REPRODUCER FILES TO THE BUG REPORT:
+Preprocessed source(s) and associated run script(s) are located at:
+clang++: note: diagnostic msg: /tmp/bug-3f9a1c.cpp
+clang++: note: diagnostic msg: /tmp/bug-3f9a1c.sh
+clang++: note: diagnostic msg: 
+
+********************
