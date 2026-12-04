@@ -52,7 +52,7 @@ def _pass(stderr: str, frames: list[str]) -> tuple[str | None, str | None]:
     if found:
         name, unit, target = found[-1]
         function = target.lstrip("@") if unit in ("function", "machine function") else None
-        return re.sub(r"<.*", "", name), function
+        return re.split(r"[<(]", name, maxsplit=1)[0], function
     for frame in frames:
         if m := re.search(r"(\w+)::runOnOperation$", frame):
             return m.group(1), None

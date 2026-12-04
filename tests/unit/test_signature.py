@@ -35,6 +35,11 @@ def test_corpus(name, exit_code, sig, kind, message, where, pass_name, top):
     assert not any(f.startswith(("llvm::sys::", "SignalHandler", "_sigtramp", "abort", "pthread_kill")) for f in r.frames)
 
 
+def test_pass_of_a_nested_pipeline_is_its_first_name():
+    r = parse_crash(load("darwin_lcssa_nested_pipeline.txt"), None, 6)
+    assert (r.kind, r.where, r.line, r.pass_name, r.function) == ("assertion", "LoopPassManager.cpp", 265, "loop-mssa", "d")
+
+
 def test_unreachable_and_fatal():
     r = parse_crash("Unknown opcode in fold!\nUNREACHABLE executed at /src/lib/Analysis/ConstantFolding.cpp:1234!\n", None, 6)
     assert (r.kind, r.message, r.where, r.line) == ("unreachable", "Unknown opcode in fold!", "ConstantFolding.cpp", 1234)
