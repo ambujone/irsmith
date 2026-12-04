@@ -26,12 +26,20 @@ The full transcript, with the reduced file, is in [demo/README.md](demo/README.m
 ## Quickstart
 
 ```sh
-git clone <this repo> irsmith && cd irsmith && uv sync
+claude mcp add irsmith -e IRSMITH_LLVM_BUILD=/path/to/llvm-project/build -- uvx irsmith
+```
+
+This needs [uv](https://docs.astral.sh/uv/getting-started/installation/). Ask the agent to call `doctor` first. It lists the toolchains and tools it found. For Claude Desktop, Cursor, VS Code, Codex CLI and Windsurf, see [docs/clients.md](https://github.com/ambujone/irsmith/blob/main/docs/clients.md). Without an LLVM build, irsmith uses Homebrew LLVM, with some limits that the same page lists.
+
+To run from source instead:
+
+```sh
+git clone https://github.com/ambujone/irsmith && cd irsmith && uv sync
 export IRSMITH_LLVM_BUILD=/path/to/llvm-project/build
 claude mcp add irsmith -- uv --directory "$PWD" run irsmith
 ```
 
-Any MCP client that can launch a stdio server works the same way: the command is `uv --directory /path/to/irsmith run irsmith`. Ask the agent to call `doctor` first. It lists the toolchains and tools it found.
+Any MCP client that can launch a stdio server works the same way: the command is `uv --directory /path/to/irsmith run irsmith`.
 
 ## Tools
 
