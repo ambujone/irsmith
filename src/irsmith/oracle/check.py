@@ -121,11 +121,13 @@ def verdict(spec: Spec, exit_code: int | None, signal: int | None, timed_out: bo
 
 
 def _spawn(argv: list[str], env: dict[str, str], stdout: int, stderr: int) -> int:
-    """Start argv in a new session with stdin from /dev/null. posix_spawn avoids
-    the subprocess module, whose import and fork cost more than most tool runs."""
+    """Start argv in a new process group with stdin from /dev/null. posix_spawn
+    avoids the subprocess module, whose import and fork cost more than most tool
+    runs. setpgroup works everywhere, while setsid needs a libc that Python's
+    Linux builds often lack."""
     actions = [(os.POSIX_SPAWN_OPEN, 0, os.devnull, os.O_RDONLY, 0),
                (os.POSIX_SPAWN_DUP2, stdout, 1), (os.POSIX_SPAWN_DUP2, stderr, 2)]
-    return os.posix_spawnp(argv[0], argv, env, file_actions=actions, setsid=True, setsigdef=(SIGPIPE, SIGXFSZ))
+    return os.posix_spawnp(argv[0], argv, env, file_actions=actions, setpgroup=0, setsigdef=(SIGPIPE, SIGXFSZ))
 
 
 def _reap(pid: int, block: bool) -> int | None:
