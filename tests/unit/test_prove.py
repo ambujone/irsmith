@@ -37,6 +37,15 @@ def test_parse_reads_each_function():
     assert (results[2].source_value, results[2].target_value) == ("#x10 (16)", "#x30 (48)")
 
 
+def test_parse_reads_a_side_with_no_return_value():
+    # From llvm/llvm-project#248396: the target is UB and the source call does not return.
+    results = parse((FIXTURES / "alive" / "ub.txt").read_text())
+    assert [(r.name, r.verdict) for r in results] == [("callee", "correct"), ("caller", "incorrect")]
+    assert results[1].reason == "Source is more defined than target" and results[1].inputs == []
+    assert (results[1].source_value, results[1].target_value) == ("i64 %r = function did not return!",
+                                                                  "void = UB triggered!")
+
+
 async def test_counterexample_for_a_wrong_transformation(alive_app, tmp_path):
     out = await run(alive_app, ir(tmp_path, "a.ll", "incorrect"))
     assert (out.verdict, out.function, out.reason) == ("incorrect", "src", "Target is more poisonous than source")

@@ -14,6 +14,8 @@ from pathlib import Path
 _SEPARATOR = "-" * 40
 _DEFINE = re.compile(r"define .*?@([^(\s]+)\(")
 _UNTRANSLATED = re.compile(r"ERROR: Could not translate '(.*)' to Alive IR")
+# How a side ends when it has no return value, such as for "Source is more defined than target".
+_NO_VALUE = re.compile(r".* = UB triggered!|.* = function did not return!|UB triggered on .*|Function .* triggered UB")
 
 
 @dataclass
@@ -31,10 +33,11 @@ def parse(text: str) -> list[FunctionResult]:
     name: str | None = None
     current: FunctionResult | None = None
     in_example = False
+    side: str | None = None
     previous = ""
     for line in text.splitlines():
         if line == _SEPARATOR:
-            name, current, in_example = None, None, False
+            name, current, in_example, side = None, None, False, None
         elif m := _UNTRANSLATED.match(line):
             # The line before says why, such as an unsupported instruction.
             current = FunctionResult(m[1], "error", (previous if previous.startswith("ERROR: ") else line)[7:])
@@ -64,6 +67,13 @@ def parse(text: str) -> list[FunctionResult]:
             current.inputs.append(line.strip())
         elif in_example:
             in_example = False
+        elif line in ("Source:", "Target:"):
+            side = line[:-1]
+        elif side and _NO_VALUE.fullmatch(line):
+            if side == "Source" and current.source_value is None:
+                current.source_value = line
+            elif side == "Target" and current.target_value is None:
+                current.target_value = line
         elif line.startswith("Source value: ") and current.source_value is None:
             current.source_value = line.removeprefix("Source value: ")
         elif line.startswith("Target value: ") and current.target_value is None:

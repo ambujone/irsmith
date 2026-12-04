@@ -211,8 +211,9 @@ ProveVerdict = Literal["correct", "incorrect", "unknown", "error"]
 
 class Counterexample(Model):
     inputs: list[str] = Field(description="Input values that show the bug, as alive-tv prints them.")
-    source_value: str | None = None
-    target_value: str | None = None
+    source_value: str | None = Field(None, description="What the source returns, or the line where it triggered UB "
+                                                       "or a call did not return.")
+    target_value: str | None = Field(None, description="The same for the target.")
 
 
 class ProveCounts(Model):

@@ -76,6 +76,14 @@ async def test_real_alive_tv_proves_and_refutes(alive_app, tmp_path):
         "#x80000000 (2147483648, -2147483648)", "poison")
 
 
+async def test_real_alive_tv_names_the_ub(alive_app, tmp_path):
+    out = await check(alive_app, tmp_path / "ub.ll", CORRECT.replace("add nsw i32 %x, %x", "add i32 %x, 0")
+                      .replace("%r = shl i32 %x, 1", "%r = udiv i32 %x, %x"))
+    assert (out.verdict, out.reason) == ("incorrect", "Source is more defined than target")
+    assert out.counterexample.inputs == ["i32 %x = #x00000000 (0)"]
+    assert (out.counterexample.source_value, out.counterexample.target_value) == (None, "i32 %r = UB triggered!")
+
+
 @needs_opt
 async def test_real_pipeline(alive_app, tmp_path):
     out = await check(alive_app, tmp_path / "f.ll", "define i32 @f(i32 %x) {\n  %r = mul i32 %x, 8\n  ret i32 %r\n}\n",
