@@ -76,11 +76,16 @@ async def reduce(app: App, job: Job, input: str, command: list[str], oracle: Ora
         raise IrsmithError("invalid_argument", "the command must contain {input} where the candidate file goes")
     chain, exe = app.config.resolve(template[0], None, path)
     name, reducer_exe = _pick_reducer(app, path, reducer, chain)
+    return await reduce_file(app, job, path, [str(exe), *template[1:]], chain, oracle, name, reducer_exe, jobs,
+                             tool=template[0])
 
+
+async def reduce_file(app: App, job: Job, path: Path, argv: list[str], chain: Toolchain | None, oracle: OracleRequest,
+                      name: str, reducer_exe: Path, jobs: int | None, *, tool: str) -> ReduceResult:
+    """Reduce `path` with the reducer `name`. argv[0] is resolved and argv has {input} for the candidate."""
     work = job.dir
     source = work.file(f"input{path.suffix}")
     shutil.copyfile(path, source)
-    argv = [str(exe), *template[1:]]
     env = child_env(app.config, work, chain, {"LLVM_DISABLE_SYMBOLIZATION": "1"})
     spec = Spec(argv=argv, env=env, timeout_s=app.config.limits.timeout_s, memory_mb=app.config.limits.memory_mb,
                 log=str(work.file("oracle.log")))
@@ -122,7 +127,7 @@ async def reduce(app: App, job: Job, input: str, command: list[str], oracle: Ora
     work.pin(reduced.name)
     signature = Signature.from_report(report) if oracle.kind == "crash" else None
     if signature:
-        app.store.remember_signature(signature, tool=template[0], github_repo=chain.github_repo if chain else None)
+        app.store.remember_signature(signature, tool=tool, github_repo=chain.github_repo if chain else None)
     text = reduced.read_text(errors="replace")
     size = _size(reduced)
     return ReduceResult(

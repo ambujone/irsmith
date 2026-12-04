@@ -5,9 +5,11 @@ from __future__ import annotations
 import signal as signals
 
 from ..app import App, existing_file, substitute
+from ..config import Toolchain
 from ..models import RunOutput, Signature
 from ..signature.parse import parse_crash
-from ..store import strip_ansi
+from ..signature.report import CrashReport
+from ..store import JobDir, strip_ansi
 
 MAX_EXCERPT = 8
 _NOISE = ("PLEASE submit a bug report", "Stack dump without symbol names")
@@ -30,21 +32,28 @@ async def run_command(app: App, command: list[str], input: str | None, toolchain
     if input_path:
         values["input"] = str(input_path)
     argv = [str(exe), *substitute(command[1:], values)]
+    out, _ = await run_in_job(app, job, argv, chain, command[0], timeout_s)
+    job.finish()
+    return out
+
+
+async def run_in_job(app: App, job: JobDir, argv: list[str], chain: Toolchain | None, tool: str, timeout_s: float,
+                     name: str = "run") -> tuple[RunOutput, CrashReport]:
+    """Run argv in `job`, classify how it ended and remember its signature for find_duplicates."""
     async with app.light:
-        result = await app.run_tool(job, argv, toolchain=chain, name="run", timeout_s=timeout_s)
+        result = await app.run_tool(job, argv, toolchain=chain, name=name, timeout_s=timeout_s)
     stderr = result.stderr.read_text(errors="replace")
     report = parse_crash(stderr, result.exit_code, result.signal)
     if result.timed_out or result.oom_killed:
         report = report._replace(kind="timeout" if result.timed_out else "oom")
-    artifacts = {"stdout": job.handle("run.stdout"), "stderr": job.handle("run.stderr")}
+    artifacts = {"stdout": job.handle(f"{name}.stdout"), "stderr": job.handle(f"{name}.stderr")}
     if job.file("out").exists():
         artifacts["out"] = job.handle("out")
     signature = None if report.kind == "clean" else Signature.from_report(report)
     if signature:
-        app.store.remember_signature(signature, tool=command[0], github_repo=chain.github_repo if chain else None,
+        app.store.remember_signature(signature, tool=tool, github_repo=chain.github_repo if chain else None,
                                      stderr=artifacts["stderr"])
-    job.finish()
-    return RunOutput(
+    out = RunOutput(
         exit_code=result.exit_code,
         signal=signals.Signals(result.signal).name if result.signal else None,
         timed_out=result.timed_out,
@@ -56,3 +65,4 @@ async def run_command(app: App, command: list[str], input: str | None, toolchain
         output_truncated=result.truncated,
         artifacts=artifacts,
     )
+    return out, report
