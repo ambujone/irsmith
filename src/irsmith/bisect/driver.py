@@ -21,10 +21,11 @@ from ..app import App, existing_file, substitute
 from ..config import Toolchain
 from ..errors import IrsmithError
 from ..jobs import Job
-from ..models import BisectOracle, BisectResult, BisectStep, CommitInfo, CrashReport
+from ..models import BisectOracle, BisectResult, BisectStep, CommitInfo, Signature
 from ..oracle.spec import REJECT, classify
 from ..proc import RunResult
-from ..signature import signature_key, to_signature
+from ..signature.normalize import signature_key
+from ..signature.report import CrashReport
 from .git import Git, Head, RepoLock
 
 Outcome = Literal["bad", "good", "skip"]
@@ -252,7 +253,7 @@ async def bisect(app: App, job: Job, *, toolchain: str, good: str, bad: str, com
         first_bad=commit if find == "regression" else None,
         first_good=commit if find == "fix" else None,
         candidates=found.candidates,
-        signature=to_signature(found.report) if found.report else None,
+        signature=Signature.from_report(found.report) if found.report else None,
         estimated_steps=estimated,
         steps=found.steps,
         skipped=[s.sha for s in found.steps if s.outcome == "skip"],

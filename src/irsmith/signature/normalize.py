@@ -6,7 +6,7 @@ import hashlib
 import json
 import re
 
-from ..models import CrashReport, MatchMode, Signature
+from .report import CrashReport, MatchMode
 
 _RUNTIME = re.compile(
     r"^(llvm::sys::|SignalHandler|_sigtramp|__restore_rt|abort$|__assert|raise$|gsignal|pthread_kill|"
@@ -76,16 +76,3 @@ def signature_key(r: CrashReport, mode: MatchMode = "default") -> str:
     blob = json.dumps(key_fields(r, mode), sort_keys=True)
     return hashlib.sha1(blob.encode()).hexdigest()[:8]
 
-
-def to_signature(r: CrashReport) -> Signature:
-    return Signature(
-        id=f"sig:{signature_key(r)}",
-        kind=r.kind,
-        message=r.message,
-        where=r.where,
-        line=r.line,
-        pass_name=r.pass_name,
-        function=r.function,
-        top_frames=r.frames[:3],
-        signal=r.signal,
-    )

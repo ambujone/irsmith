@@ -5,8 +5,9 @@ from __future__ import annotations
 import re
 import signal as signals
 
-from ..models import CrashReport
+from . import exited_cleanly
 from .normalize import clean_frame, is_runtime_frame
+from .report import CrashReport
 
 _GLIBC_ASSERT = re.compile(r"^(?:\S+: )?(?P<file>[^:\s][^:]*):(?P<line>\d+): .*?: Assertion `(?P<msg>.*)' failed\.$", re.M)
 _DARWIN_ASSERT = re.compile(
@@ -39,7 +40,7 @@ def _first_verifier_line(stderr: str) -> str | None:
     return None
 
 
-def _frames(stderr: str) -> list[str]:
+def _frames(stderr: str) -> tuple[str, ...]:
     frames = []
     for line in stderr.splitlines():
         if m := _LINUX_FRAME.match(line):
@@ -50,10 +51,10 @@ def _frames(stderr: str) -> list[str]:
             continue
         if sym and not is_runtime_frame(sym):
             frames.append(sym)
-    return frames
+    return tuple(frames)
 
 
-def _pass(stderr: str, frames: list[str]) -> tuple[str | None, str | None]:
+def _pass(stderr: str, frames: tuple[str, ...]) -> tuple[str | None, str | None]:
     found = _NPM_PASS.findall(stderr) or _LEGACY_PASS.findall(stderr)
     if found:
         name, unit, target = found[-1]
@@ -77,7 +78,7 @@ def _signal_name(sig: int | None) -> str | None:
 def parse_crash(stderr: str, exit_code: int | None, signal: int | None) -> CrashReport:
     """Classify a finished run. `signal` is set when the process was killed by one."""
     sig = _signal_name(signal)
-    if exit_code == 0 and signal is None:
+    if exited_cleanly(exit_code, signal):
         return CrashReport(kind="clean", exit_code=0)
 
     frames = _frames(stderr)

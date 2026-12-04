@@ -6,14 +6,16 @@ import hashlib
 import json
 import re
 import time
+from collections.abc import Sequence
 from dataclasses import asdict
 from datetime import UTC, datetime
 
 from ..app import App
 from ..config import CIRCT_TOOLS
 from ..errors import IrsmithError
-from ..models import CrashReport, DuplicateCandidate, FindDuplicatesOutput
-from ..signature import parse_crash
+from ..models import DuplicateCandidate, FindDuplicatesOutput
+from ..signature.parse import parse_crash
+from ..signature.report import CrashReport
 from .github import Issue, Searcher
 
 CACHE_TTL_S = 24 * 3600
@@ -39,7 +41,7 @@ def searchable(message: str) -> str:
     return text
 
 
-def frame_symbols(frames: list[str]) -> list[str]:
+def frame_symbols(frames: Sequence[str]) -> list[str]:
     """Method names of the top frames, the part a person would type into a search box."""
     names = []
     for frame in frames[:3]:
@@ -153,7 +155,7 @@ def _subject(app: App, signature_id: str | None, stderr_handle: str | None,
         entry = app.store.recall_signature(signature_id)
         sig = entry["signature"]
         report = CrashReport(kind=sig["kind"], message=sig.get("message"), where=sig.get("where"),
-                             pass_name=sig.get("pass"), frames=sig.get("top_frames", []))
+                             pass_name=sig.get("pass"), frames=tuple(sig.get("top_frames", [])))
         return report, sig.get("message") or "", entry["tool"], entry.get("github_repo")
     if stderr_handle is not None:
         with app.store.resolve(stderr_handle).open(errors="replace") as f:

@@ -6,6 +6,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .signature.normalize import signature_key
+from .signature.report import CrashKind, CrashReport, MatchMode
+
 ErrorCode = Literal[
     "invalid_argument",
     "not_found",
@@ -37,36 +40,6 @@ class Model(BaseModel):
 
 # Crash signatures
 
-CrashKind = Literal[
-    "assertion",
-    "unreachable",
-    "fatal_error",
-    "signal",
-    "verifier_error",
-    "mlir_diagnostic",
-    "parse_error",
-    "error_exit",
-    "timeout",
-    "oom",
-    "clean",
-]
-MatchMode = Literal["strict", "default", "loose"]
-
-
-class CrashReport(Model):
-    """What a tool's stderr and exit status say about how it failed."""
-
-    kind: CrashKind
-    message: str | None = None
-    where: str | None = Field(None, description="Source file basename of the assertion or unreachable.")
-    line: int | None = None
-    pass_name: str | None = Field(None, alias="pass")
-    function: str | None = None
-    frames: list[str] = []
-    exit_code: int | None = None
-    signal: str | None = None
-
-
 class Signature(Model):
     id: str = Field(description="Stable key of the crash in default match mode, as sig:<8 hex>.")
     kind: CrashKind
@@ -77,6 +50,11 @@ class Signature(Model):
     function: str | None = None
     top_frames: list[str] = []
     signal: str | None = None
+
+    @classmethod
+    def from_report(cls, r: CrashReport) -> Signature:
+        return cls(id=f"sig:{signature_key(r)}", kind=r.kind, message=r.message, where=r.where, line=r.line,
+                   pass_name=r.pass_name, function=r.function, top_frames=list(r.frames[:3]), signal=r.signal)
 
 
 # doctor

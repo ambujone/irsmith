@@ -11,10 +11,11 @@ import anyio
 from ..app import App, child_env, existing_file
 from ..config import Toolchain
 from ..jobs import Job
-from ..models import CrashReport, FileSize, OracleRequest, ReduceResult, Verification
+from ..models import FileSize, OracleRequest, ReduceResult, Signature, Verification
 from ..errors import IrsmithError
 from ..oracle.spec import Expect, OracleSpec, evaluate, log_counts, run_candidate, write_test_script
-from ..signature import signature_key, to_signature
+from ..signature.normalize import signature_key
+from ..signature.report import CrashReport
 
 BASELINE_RUNS = 3
 MAX_INLINE_LINES = 60
@@ -118,7 +119,7 @@ async def reduce(app: App, job: Job, input: str, command: list[str], oracle: Ora
     job.report("verifying")
     checks = [await evaluate(spec, reduced) for _ in range(BASELINE_RUNS)]
     work.pin(reduced.name)
-    signature = to_signature(report) if oracle.kind == "crash" else None
+    signature = Signature.from_report(report) if oracle.kind == "crash" else None
     if signature:
         app.store.remember_signature(signature, tool=template[0], github_repo=chain.github_repo if chain else None)
     text = reduced.read_text(errors="replace")

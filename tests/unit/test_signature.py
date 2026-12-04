@@ -2,8 +2,9 @@ import re
 
 import pytest
 
-from irsmith.signature import parse_crash, signature_key, to_signature
-from irsmith.signature.normalize import clean_frame
+from irsmith.models import Signature
+from irsmith.signature.normalize import clean_frame, signature_key
+from irsmith.signature.parse import parse_crash
 
 from ..conftest import FIXTURES
 
@@ -103,7 +104,7 @@ def test_clean_frame(raw, clean):
 
 
 def test_signature_summary():
-    s = to_signature(parse_crash(load("fake_glibc.txt"), None, 6))
+    s = Signature.from_report(parse_crash(load("fake_glibc.txt"), None, 6))
     assert s.id.startswith("sig:") and len(s.id) == 12
     assert s.top_frames == [
         "llvm::InstCombinerImpl::foldSelectICmp",

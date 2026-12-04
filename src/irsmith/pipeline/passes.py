@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from ..app import App, existing_file
-from ..models import CrashReport, DiffPassesOutput
+from ..models import DiffPassesOutput, Signature
 from ..errors import IrsmithError
-from ..signature import crash_output_start, parse_crash, to_signature
+from ..signature.parse import crash_output_start, parse_crash
+from ..signature.report import CrashReport
 from .diff import pass_changes
 from .dumps import parse_llvm, parse_mlir
 
@@ -62,7 +63,7 @@ async def diff_passes(app: App, input: str, pipeline: str, tool: str, toolchain:
     changes, omitted, truncated = pass_changes(start, dumps, context=context, max_tokens=max_tokens)
     signature = None
     if crash:
-        signature = to_signature(crash)
+        signature = Signature.from_report(crash)
         app.store.remember_signature(signature, tool=tool, github_repo=chain.github_repo if chain else None,
                                      stderr=job.handle("dumps.stderr"))
         note = f"{tool} crashed ({crash.kind}) before the pipeline finished, so only passes that finished are shown."

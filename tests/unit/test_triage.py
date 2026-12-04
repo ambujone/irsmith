@@ -10,7 +10,7 @@ import pytest
 import irsmith.triage.github as github
 from irsmith.errors import IrsmithError
 from irsmith.pipeline.run import run_command
-from irsmith.signature import parse_crash
+from irsmith.signature.parse import parse_crash
 from irsmith.triage.search import build_queries, default_repo, find_duplicates
 
 from ..conftest import FAKES, FIXTURES, write_wrapper

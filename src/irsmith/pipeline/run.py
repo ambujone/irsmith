@@ -5,8 +5,8 @@ from __future__ import annotations
 import signal as signals
 
 from ..app import App, existing_file, substitute
-from ..models import RunOutput
-from ..signature import parse_crash, to_signature
+from ..models import RunOutput, Signature
+from ..signature.parse import parse_crash
 from ..store import strip_ansi
 
 MAX_EXCERPT = 8
@@ -35,11 +35,11 @@ async def run_command(app: App, command: list[str], input: str | None, toolchain
     stderr = result.stderr.read_text(errors="replace")
     report = parse_crash(stderr, result.exit_code, result.signal)
     if result.timed_out or result.oom_killed:
-        report = report.model_copy(update={"kind": "timeout" if result.timed_out else "oom"})
+        report = report._replace(kind="timeout" if result.timed_out else "oom")
     artifacts = {"stdout": job.handle("run.stdout"), "stderr": job.handle("run.stderr")}
     if job.file("out").exists():
         artifacts["out"] = job.handle("out")
-    signature = None if report.kind == "clean" else to_signature(report)
+    signature = None if report.kind == "clean" else Signature.from_report(report)
     if signature:
         app.store.remember_signature(signature, tool=command[0], github_repo=chain.github_repo if chain else None,
                                      stderr=artifacts["stderr"])

@@ -15,9 +15,10 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from ..models import CrashKind, CrashReport, MatchMode
 from ..proc import Limits, RunResult, run
-from ..signature import parse_crash, signature_key
+from ..signature.normalize import signature_key
+from ..signature.parse import parse_crash
+from ..signature.report import CrashKind, CrashReport, MatchMode
 
 REJECT: list[CrashKind] = ["clean", "parse_error", "verifier_error", "timeout", "oom", "error_exit"]
 
