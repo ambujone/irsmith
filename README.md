@@ -89,6 +89,8 @@ define i32 @tgt(i32 %x) {
 
 it returns verdict `incorrect`, reason `Target is more poisonous than source` and the input `i32 %x = #x7fffffff (2147483647)`, for which the source returns `#x80000000` and the target returns `poison`. `timeout_s` limits the whole run, and `smt_timeout_ms` and `smt_memory_mb` are passed to `alive-tv`. An SMT timeout gives verdict `unknown`.
 
+On [llvm/llvm-project#248754](https://github.com/llvm/llvm-project/issues/248754), where InstCombine puts `poison` into unused lanes of a `noundef` vector argument, the reporter's 9-line IR and the pipeline `instcombine` were enough: `prove` returned verdict `incorrect` in 0.2 s, named the function `f` and the reason `Source is more defined than target`, and showed the target ending in `UB triggered`.
+
 To get `alive-tv`, build LLVM with `-DLLVM_ENABLE_RTTI=ON -DLLVM_ENABLE_EH=ON`, then build Alive2 against it with `-DBUILD_TV=1` as its README shows. Set `IRSMITH_ALIVE_TV` to the `alive-tv` binary.
 
 ## Configuration

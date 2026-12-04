@@ -115,7 +115,7 @@ async def reduce_file(app: App, job: Job, path: Path, argv: list[str], chain: To
             spec.env = child_env(app.config, work, chain)  # frames carry the key, so symbolize them
     reports, slowest = await _baseline(spec, source, oracle)
     report = reports[0]
-    spec.timeout_s = max(2.0, 3 * slowest)
+    spec.timeout_s = max(10.0, 3 * slowest)
     if oracle.kind == "crash":
         spec.expect = Expect(kind=report.kind, key=signature_key(report, oracle.match), match=oracle.match)
         if expected is not None and spec.expect.key != expected:
