@@ -8,18 +8,20 @@ Status: early (v0.1). Tested on macOS (Apple silicon) and Linux, with Python 3.1
 
 ## Demo
 
-[demo/pr248058.ll](https://github.com/ambujone/irsmith/blob/main/demo/pr248058.ll) is the C test from [llvm/llvm-project#248058](https://github.com/llvm/llvm-project/issues/248058), an open LICM crash, compiled to IR at -O0. [demo/run_demo.py](https://github.com/ambujone/irsmith/blob/main/demo/run_demo.py) drives irsmith over MCP stdio the way an agent would. One run, against an LLVM build with assertions from 2026-12-03, on an M4 Mac with other jobs running:
+[demo/pr248279.ll](https://github.com/ambujone/irsmith/blob/main/demo/pr248279.ll) is the C test from [llvm/llvm-project#248279](https://github.com/llvm/llvm-project/issues/248279), an open InstCombine crash that a maintainer confirmed, as clang -O2 hands it to the optimizer. [demo/run_demo.py](https://github.com/ambujone/irsmith/blob/main/demo/run_demo.py) drives irsmith over MCP stdio the way an agent would. One run, against an LLVM build with assertions from 2026-12-03, on an M4 Mac with other jobs running:
 
 ```
 $ uv run python demo/run_demo.py --build $IRSMITH_LLVM_BUILD
-run               0.1s  opt -passes=default<O2> -disable-output pr248058.ll
-                        SIGABRT, assertion at LoopPassManager.cpp:265, pass loop-mssa, sig:d48af5be
-                        L->isRecursivelyLCSSAForm(LAR.DT, LI) && "Loops must remain in LCSSA form!"
-reduce          273.0s  109 -> 38 lines (llvm-reduce, 1449 tests), same signature in 3 of 3 checks
-diff_passes       0.2s  45 passes finished before the crash, the last was LoopSimplifyCFGPass on loop %do.body.outer
-find_duplicates   7.8s  #248058 0.63 open    [LICM] Crash at -O2 and above: Assertion `L->isRecursivelyLCSSAForm(...)`
-                        #156334 0.62 closed  Assertion `L->isRecursivelyLCSSAForm(LAR.DT, LI) && "Loops must remain...`
+run               0.1s  opt -passes=default<O2> -disable-output pr248279.ll
+                        SIGABRT, assertion at Value.cpp:519, pass instcombine, sig:557d7f91
+                        New->getType() == getType() && "replaceAllUses of value with new value of different type!"
+reduce           40.0s  154 -> 53 lines (llvm-reduce, 1767 tests), same signature in 3 of 3 checks
+diff_passes       0.1s  192 passes finished before the crash, the last was InferAlignmentPass on main
+find_duplicates   7.3s  #173177 0.91 closed  [InstCombine] Assertion `New->getType() == getType() && "replaceAllUses...`
+                        #248279 0.87 open    [InstCombine] Assertion `New->getType() == getType() && "replaceAllUses...`
 ```
+
+Plain llvm-reduce with a grep test reached the same 53 lines in 16.7 s on that machine. The extra time is a Python check per candidate that the crash signature has not changed.
 
 The full transcript, with the reduced file, is in [demo/README.md](https://github.com/ambujone/irsmith/blob/main/demo/README.md).
 

@@ -26,7 +26,7 @@ from mcp.client import ClientSession
 from mcp.client.stdio import StdioServerParameters, stdio_client
 
 HERE = Path(__file__).resolve().parent
-DEFAULT_INPUT = HERE / "pr248058.ll"
+DEFAULT_INPUT = HERE / "pr248279.ll"
 _PASS_ENV = ("PATH", "HOME", "LANG", "GH_TOKEN", "GITHUB_TOKEN", "GH_CONFIG_DIR", "XDG_CONFIG_HOME")
 
 
