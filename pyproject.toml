@@ -6,7 +6,7 @@ readme = "README.md"
 license = "MIT OR Apache-2.0"
 license-files = ["LICENSE-MIT", "LICENSE-APACHE"]
 authors = [
-    { name = "Ambuj Agrawal", email = "ambujone@gmail.com" }
+    { name = "Ambuj A.", email = "ambujone@gmail.com" }
 ]
 requires-python = ">=3.11"
 keywords = ["mcp", "mcp-server", "llvm", "mlir", "circt", "compiler", "crash", "debugging", "reduce", "bisect"]
