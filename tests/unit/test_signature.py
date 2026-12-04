@@ -52,6 +52,9 @@ def test_unreachable_and_fatal():
     assert (r.kind, r.message, r.where, r.line) == ("unreachable", "Unknown opcode in fold!", "ConstantFolding.cpp", 1234)
     r = parse_crash("LLVM ERROR: Cannot select: 0x7f8a1c0: i64 = fancy_op 0x7f8a2d0\n", 1, None)
     assert (r.kind, r.message) == ("fatal_error", "Cannot select: 0x7f8a1c0: i64 = fancy_op 0x7f8a2d0")
+    # clang -cc1 turns LLVM fatal errors into a diagnostic and exits with 70.
+    r = parse_crash("fatal error: error in backend: Cannot select: 0x7f8a1c0: i64 = fancy_op 0x7f8a2d0\n", 70, None)
+    assert (r.kind, r.message) == ("fatal_error", "Cannot select: 0x7f8a1c0: i64 = fancy_op 0x7f8a2d0")
 
 
 def test_clean_and_plain_error_exit():

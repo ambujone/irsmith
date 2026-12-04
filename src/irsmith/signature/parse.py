@@ -14,7 +14,8 @@ _DARWIN_ASSERT = re.compile(
     r"^Assertion failed: \((?P<msg>.*)\), function .*?, file (?P<file>.*?), line (?P<line>\d+)\.$", re.M
 )
 _UNREACHABLE = re.compile(r"^(?:(?P<msg>.*)\n)?UNREACHABLE executed(?: at (?P<file>.*?):(?P<line>\d+))?!$", re.M)
-_FATAL = re.compile(r"^LLVM ERROR: (?P<msg>.*)$", re.M)
+# clang -cc1 reports LLVM fatal errors as a diagnostic and exits with 70.
+_FATAL = re.compile(r"^(?:LLVM ERROR|(?:\S+: )?fatal error: error in backend): (?P<msg>.*)$", re.M)
 _BROKEN = re.compile(r"input module is broken!|Broken module found|Broken function found")
 _DIAG = re.compile(r"^(?:\S+: )?(?P<loc>\S+?:\d+:\d+): error: (?P<msg>.*)$", re.M)
 _MLIR_OP = re.compile(r"'[\w.$]+' op ")
