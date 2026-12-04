@@ -1,6 +1,6 @@
 """Apply resource limits to this process, then exec the target command.
 
-Usage: python -I -m irsmith.limits_exec [--cpu S] [--as-mb M] -- argv...
+Usage: python -I -m irsmith.limits_exec [--cpu S] -- argv...
 
 Running limits here, instead of in a preexec_fn, keeps the server free of
 fork-time callbacks, which are unsafe in a threaded process.
@@ -28,7 +28,7 @@ def _die_with_parent() -> None:
 
 def main(args: list[str]) -> None:
     if "--" not in args:
-        sys.exit("usage: python -m irsmith.limits_exec [--cpu S] [--as-mb M] -- argv...")
+        sys.exit("usage: python -m irsmith.limits_exec [--cpu S] -- argv...")
     split = args.index("--")
     options, argv = args[:split], args[split + 1 :]
     flags = dict(zip(options[::2], map(int, options[1::2])))
@@ -37,8 +37,6 @@ def main(args: list[str]) -> None:
     if cpu := flags.get("--cpu"):
         _lower(resource.RLIMIT_CPU, cpu)
     if sys.platform == "linux":
-        if as_mb := flags.get("--as-mb"):
-            _lower(resource.RLIMIT_AS, as_mb * 2**20)
         _die_with_parent()
 
     try:

@@ -1,18 +1,18 @@
 """Run tools in their own process group with time, memory and output limits.
 
 Every child starts through `limits_exec` in a new session, so the whole tree
-can be signalled as one group. Memory is watched by sampling `ps`, because
-macOS ignores RLIMIT_AS. Descendants that leave the group with setsid() are
+can be signalled as one group. Memory is watched by sampling `ps` on every
+platform. macOS ignores RLIMIT_AS, and on Linux it makes allocations fail
+inside the tool instead of stopping it, so the result would not say the
+limit was hit. Descendants that leave the group with setsid() are
 found through the ppid chain while their parent is alive and remembered by
 (pid, start time) so they can still be killed after it exits.
 """
 
 from __future__ import annotations
 
-import functools
 import hashlib
 import json
-import mmap
 import os
 import shutil
 import signal
@@ -163,20 +163,8 @@ async def _copy(stream: ByteReceiveStream, path: Path, cap: int) -> bool:
     return dropped > 0
 
 
-@functools.cache
-def _is_asan(path: str, mtime_ns: int) -> bool:
-    with open(path, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
-        return m.find(b"__asan_init") != -1
-
-
-def _shim_flags(tool: str, limits: Limits) -> list[str]:
-    flags = []
-    if limits.cpu_s:
-        flags += ["--cpu", str(limits.cpu_s)]
-    path = shutil.which(tool)
-    if sys.platform == "linux" and path and not _is_asan(path, os.stat(path).st_mtime_ns):
-        flags += ["--as-mb", str(limits.memory_mb)]
-    return flags
+def _shim_flags(limits: Limits) -> list[str]:
+    return ["--cpu", str(limits.cpu_s)] if limits.cpu_s else []
 
 
 async def run(
@@ -190,7 +178,7 @@ async def run(
     stdin: Path | None = None,
     registry: GroupRegistry | None = None,
 ) -> RunResult:
-    shim = [sys.executable, "-I", "-m", "irsmith.limits_exec", *_shim_flags(argv[0], limits), "--", *argv]
+    shim = [sys.executable, "-I", "-m", "irsmith.limits_exec", *_shim_flags(limits), "--", *argv]
     started = time.monotonic()
     with open(stdin or os.devnull, "rb") as stdin_file:
         proc = await anyio.open_process(
