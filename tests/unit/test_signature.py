@@ -40,6 +40,12 @@ def test_pass_of_a_nested_pipeline_is_its_first_name():
     assert (r.kind, r.where, r.line, r.pass_name, r.function) == ("assertion", "LoopPassManager.cpp", 265, "loop-mssa", "d")
 
 
+def test_darwin_frames_in_system_libraries_are_skipped():
+    # Frame 6 is "libsystem_c.dylib ... err + 0": dladdr's name for the code behind __assert_rtn.
+    r = parse_crash(load("darwin_lcssa_nested_pipeline.txt"), None, 6)
+    assert "err" not in r.frames and r.frames[0] == "LoopPredication::runOnLoop"
+
+
 def test_unreachable_and_fatal():
     r = parse_crash("Unknown opcode in fold!\nUNREACHABLE executed at /src/lib/Analysis/ConstantFolding.cpp:1234!\n", None, 6)
     assert (r.kind, r.message, r.where, r.line) == ("unreachable", "Unknown opcode in fold!", "ConstantFolding.cpp", 1234)

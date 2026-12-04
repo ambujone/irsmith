@@ -24,7 +24,9 @@ _LEGACY_PASS = re.compile(r"^\s*\d+\.\s+Running pass '(?P<pass>[^']+)' on (?P<un
 # Linux: "#3 0x000055d4c0b1c3f8 llvm::foo(int) (/usr/bin/opt+0x2a3f3f8)"
 _LINUX_FRAME = re.compile(r"^\s*#\d+ 0x[0-9a-fA-F]+ ?(?P<sym>.*)$")
 # macOS: "6  opt   0x000000010675717c llvm::foo(int) + 0"
-_DARWIN_FRAME = re.compile(r"^\s*\d+\s+\S+\s+0x[0-9a-fA-F]+ (?P<sym>.*)$")
+_DARWIN_FRAME = re.compile(r"^\s*\d+\s+(?P<module>\S+)\s+0x[0-9a-fA-F]+ (?P<sym>.*)$")
+# dladdr names the nearest exported symbol, so a frame inside libc can show up as "err".
+_DARWIN_SYSTEM = re.compile(r"^(libsystem_\w+|libc\+\+(abi)?|libdyld)\.dylib$|^dyld$")
 
 
 def _first_verifier_line(stderr: str) -> str | None:
@@ -38,10 +40,12 @@ def _first_verifier_line(stderr: str) -> str | None:
 def _frames(stderr: str) -> list[str]:
     frames = []
     for line in stderr.splitlines():
-        m = _LINUX_FRAME.match(line) or _DARWIN_FRAME.match(line)
-        if not m:
+        if m := _LINUX_FRAME.match(line):
+            sym = clean_frame(m["sym"])
+        elif (m := _DARWIN_FRAME.match(line)) and not _DARWIN_SYSTEM.match(m["module"]):
+            sym = clean_frame(m["sym"])
+        else:
             continue
-        sym = clean_frame(m.group("sym"))
         if sym and not is_runtime_frame(sym):
             frames.append(sym)
     return frames
