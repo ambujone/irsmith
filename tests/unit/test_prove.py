@@ -1,10 +1,12 @@
 import pytest
 
 from irsmith.errors import IrsmithError
+from irsmith.models import OracleRequest
 from irsmith.prove.alive import parse
 from irsmith.prove.driver import prove
 
 from ..conftest import FIXTURES
+from .test_reduce import start_reduce
 
 pytestmark = pytest.mark.anyio
 
@@ -97,3 +99,18 @@ async def test_argument_errors(alive_app, tmp_path):
         await run(alive_app, source, pipeline="instcombine")
     assert e.value.info.code == "optional_tool_missing"
 
+
+async def test_reduce_keeps_the_miscompile(alive_app, tmp_path):
+    source = tmp_path / "big.ll"
+    source.write_text("".join(f"; filler {i}\n" for i in range(40)) + "; FAKE_ALIVE=incorrect\n")
+    status = await start_reduce(alive_app, source, ["opt", "-passes=instcombine", "{input}"], OracleRequest(kind="alive2"))
+    assert status.state == "succeeded", status.error
+    assert status.result["reproducer"] == "; FAKE_ALIVE=incorrect\n"
+    assert status.result["verify"]["reproduces"] and status.result.get("signature") is None
+
+
+async def test_reduce_needs_a_miscompile_to_start(alive_app, tmp_path):
+    source = tmp_path / "fine.ll"
+    source.write_text("define void @f() {\n  ret void\n}\n")
+    status = await start_reduce(alive_app, source, ["opt", "{input}"], OracleRequest(kind="alive2"))
+    assert status.state == "failed" and status.error.code == "not_reproducible"

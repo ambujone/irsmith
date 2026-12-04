@@ -150,14 +150,16 @@ async def prove(
 @mcp.tool()
 async def reduce(
     input: Annotated[str, Field(description="Path to the crashing .ll/.bc/.mir (llvm-reduce) or .mlir (circt-reduce) file.")],
-    command: Annotated[list[str], Field(description="argv that crashes on the input, with {input} for the file.")],
+    command: Annotated[list[str], Field(description="argv that crashes on the input, with {input} for the file. For "
+                                                    "oracle alive2: the opt command that miscompiles it, without -o.")],
     oracle: OracleRequest | None = None,
     reducer: Annotated[str, Field(description="auto, llvm-reduce or circt-reduce.")] = "auto",
     budget_s: Annotated[float, Field(gt=0, le=24 * 3600)] = 1800,
     jobs: Annotated[int | None, Field(ge=1, le=64, description="Reducer worker count.")] = None,
     wait_s: Annotated[float, Field(ge=0, le=MAX_WAIT_S)] = 50,
 ) -> JobStatus:
-    """Shrink a crashing input while it keeps crashing with the same signature. Runs as a job."""
+    """Shrink a crashing input while it keeps crashing with the same signature. With oracle alive2, shrink a
+    miscompile instead: alive-tv must still find a counterexample for each candidate. Runs as a job."""
     app = _current()
     request = oracle or OracleRequest()
     job_dir = app.store.new_job("reduce")

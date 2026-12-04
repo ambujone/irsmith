@@ -1,4 +1,4 @@
-"""Read alive-tv's output.
+"""Read alive-tv's output, and the reducer's test for miscompiles.
 
 alive-tv prints one block per pair of functions it compares: a separator, the
 two functions, then its verdict, and for a bug the error and a counterexample.
@@ -7,7 +7,9 @@ two functions, then its verdict, and for a bug the error and a counterexample.
 from __future__ import annotations
 
 import re
+import sys
 from dataclasses import dataclass, field
+from pathlib import Path
 
 _SEPARATOR = "-" * 40
 _DEFINE = re.compile(r"define .*?@([^(\s]+)\(")
@@ -68,3 +70,22 @@ def parse(text: str) -> list[FunctionResult]:
             current.target_value = line.removeprefix("Target value: ")
         previous = line
     return results
+
+
+def miscompile_test(alive_tv: Path, opt: list[str]) -> list[str]:
+    """argv for the reducer's oracle: it exits 0 when `opt`, which has {input}, miscompiles the candidate."""
+    root = Path(__file__).resolve().parents[2]
+    code = f"import sys; sys.path.insert(0, {str(root)!r}); from irsmith.prove.alive import main; main(sys.argv[1:])"
+    return [sys.executable, "-I", "-S", "-c", code, str(alive_tv), "{input}", *opt]
+
+
+def main(args: list[str]) -> None:
+    import subprocess
+
+    alive_tv, candidate, *opt = args
+    null = subprocess.DEVNULL
+    if subprocess.run([*opt, "-S", "-o", "target.ll"], stdin=null, stdout=null, stderr=null, check=False).returncode:
+        sys.exit(1)
+    out = subprocess.run([alive_tv, candidate, "target.ll"], stdin=null, stdout=subprocess.PIPE, stderr=null,
+                         check=False).stdout
+    sys.exit(0 if any(r.verdict == "incorrect" for r in parse(out.decode(errors="replace"))) else 1)

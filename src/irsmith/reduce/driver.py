@@ -10,12 +10,13 @@ from pathlib import Path
 import anyio
 
 from ..app import App, child_env, existing_file
-from ..config import Toolchain
+from ..config import INSTALL_HINTS, Toolchain
 from ..jobs import Job
 from ..models import FileSize, OracleRequest, ReduceResult, Signature, Verification
 from ..errors import IrsmithError
 from ..oracle.check import Expect, Spec
 from ..oracle.spec import evaluate, log_counts, run_candidate
+from ..prove.alive import miscompile_test
 from ..signature.normalize import signature_key
 from ..signature.report import CrashReport
 
@@ -64,6 +65,9 @@ async def _baseline(spec: Spec, source: Path, oracle: OracleRequest) -> tuple[li
         slowest = max(slowest, result.duration_s)
         if oracle.kind == "custom" and result.exit_code != 0:
             raise IrsmithError("not_reproducible", "the custom test does not pass (exit 0) on the original input")
+        if oracle.kind == "alive2" and result.exit_code != 0:
+            raise IrsmithError("not_reproducible", "alive-tv finds no miscompile when the command optimizes the input",
+                               hint="check the input and command with prove first")
     if oracle.kind == "crash":
         keys = {signature_key(r, oracle.match) for r in reports}
         if reports[0].kind in spec.reject:
@@ -77,16 +81,18 @@ async def _baseline(spec: Spec, source: Path, oracle: OracleRequest) -> tuple[li
 async def reduce(app: App, job: Job, input: str, command: list[str], oracle: OracleRequest, reducer: str,
                  jobs: int | None) -> ReduceResult:
     path = existing_file(input)
-    if oracle.kind == "alive2":
-        raise IrsmithError("optional_tool_missing" if not app.config.alive_tv else "unsupported_input",
-                           "the alive2 oracle is not implemented yet", hint="use oracle.kind = crash or custom")
+    if oracle.kind == "alive2" and app.config.alive_tv is None:
+        raise IrsmithError("optional_tool_missing", "the alive2 oracle needs alive-tv", hint=INSTALL_HINTS["alive_tv"])
     template = oracle.custom_command if oracle.kind == "custom" else command
     if not template or not any("{input}" in arg for arg in template):
         raise IrsmithError("invalid_argument", "the command must contain {input} where the candidate file goes")
     chain, exe = app.config.resolve(template[0], None, path)
     name, reducer_exe = _pick_reducer(app, path, reducer, chain)
-    return await reduce_file(app, job, path, [str(exe), *template[1:]], chain, oracle, name, reducer_exe, jobs,
-                             tool=template[0])
+    argv = [str(exe), *template[1:]]
+    if oracle.kind == "alive2":
+        assert app.config.alive_tv is not None
+        argv = miscompile_test(app.config.alive_tv, argv)
+    return await reduce_file(app, job, path, argv, chain, oracle, name, reducer_exe, jobs, tool=template[0])
 
 
 async def reduce_file(app: App, job: Job, path: Path, argv: list[str], chain: Toolchain | None, oracle: OracleRequest,
