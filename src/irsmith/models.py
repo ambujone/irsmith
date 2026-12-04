@@ -218,6 +218,9 @@ class DiffPassesOutput(Model):
     changes: list[PassChange]
     omitted_hunks: int
     truncated: bool
+    crash: Signature | None = Field(
+        None, description="Set when the tool crashed partway. changes then cover the passes that finished before it."
+    )
     notes: list[str] = []
     artifacts: dict[str, str]
 

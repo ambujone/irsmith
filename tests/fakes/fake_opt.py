@@ -109,11 +109,13 @@ def main(args: list[str]) -> None:
             output = next(it)
         elif not arg.startswith("-"):
             inputs.append(arg)
+    text = open(inputs[0]).read() if inputs else ""
     if "-print-changed" in args:
         with open(os.environ["FAKE_PRINT_CHANGED"]) as f:
             sys.stderr.write(f.read())
+        if "@trigger" in text and "MARK" in text:
+            crash(text, sys.stderr)
         return
-    text = open(inputs[0]).read() if inputs else ""
     err = sys.stderr
     if "HANG" in text:
         time.sleep(300)

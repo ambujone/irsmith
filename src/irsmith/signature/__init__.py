@@ -1,4 +1,4 @@
 from .normalize import signature_key, to_signature
-from .parse import parse_crash
+from .parse import crash_output_start, parse_crash
 
-__all__ = ["parse_crash", "signature_key", "to_signature"]
+__all__ = ["crash_output_start", "parse_crash", "signature_key", "to_signature"]

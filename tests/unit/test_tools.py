@@ -63,6 +63,19 @@ async def test_diff_passes_with_fake_opt(app, tmp_path):
     assert "-  %a = add i32 %x, 0" in first.hunk and "+  %b = shl i32 %x, 1" in first.hunk
 
 
+@pytest.mark.anyio
+async def test_diff_passes_shows_passes_that_finished_before_a_crash(app, tmp_path):
+    app.config.env["FAKE_PRINT_CHANGED"] = str(FIXTURES / "print_changed.txt")
+    source = tmp_path / "in.bc"
+    source.write_text("define void @trigger() {\n; MARK\n")
+    out = await diff_passes(app, str(source), "instcombine,simplifycfg", "opt", None, None, [], 2000, 2)
+    assert [(c.pass_name, c.scope) for c in out.changes] == [("InstCombinePass", "f"), ("InstCombinePass", "g")]
+    assert not any("Assertion" in c.hunk or "Stack dump" in c.hunk for c in out.changes)
+    assert out.crash and (out.crash.kind, out.crash.pass_name) == ("assertion", "instcombine")
+    assert out.notes[-1].endswith("The last one was SimplifyCFGPass on g.")
+    assert app.store.recall_signature(out.crash.id)["tool"] == "opt"
+
+
 def test_budget_keeps_counts_for_hunks_that_do_not_fit():
     start, dumps = parse_llvm((FIXTURES / "print_changed.txt").read_text())
     full, _, _ = pass_changes(start, dumps, context=2, max_tokens=10_000)

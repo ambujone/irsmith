@@ -52,6 +52,16 @@ async def test_diff_passes_real_opt(real_app):
     assert [c.scope for c in only_g.changes] == ["g"]
 
 
+@needs_llvm
+@pytest.mark.llvm
+async def test_diff_passes_real_opt_crash(real_app):
+    out = await diff_passes(real_app, str(FIXTURES / "two_functions.ll"), "instcombine,trigger-crash-function", "opt",
+                            None, None, [], 2000, 2)
+    assert [(c.pass_name, c.scope) for c in out.changes] == [("InstCombinePass", "f")]
+    assert "Stack dump" not in out.changes[0].hunk
+    assert out.crash and (out.crash.kind, out.crash.pass_name, out.crash.function) == ("signal", "trigger-crash-function", "f")
+
+
 @needs_circt
 @pytest.mark.circt
 async def test_diff_passes_real_circt_opt(real_app, tmp_path):

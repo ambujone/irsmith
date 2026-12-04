@@ -18,6 +18,8 @@ _BROKEN = re.compile(r"input module is broken!|Broken module found|Broken functi
 _DIAG = re.compile(r"^(?:\S+: )?(?P<loc>\S+?:\d+:\d+): error: (?P<msg>.*)$", re.M)
 _MLIR_OP = re.compile(r"'[\w.$]+' op ")
 
+_CRASH_BANNER = re.compile(r"^(?:PLEASE submit a bug report|Stack dump:)", re.M)
+
 _NPM_PASS = re.compile(r'^\s*\d+\.\s+Running pass "(?P<pass>[^"]+)" on (?P<unit>[a-z ]+?) "(?P<name>[^"]*)"', re.M)
 _LEGACY_PASS = re.compile(r"^\s*\d+\.\s+Running pass '(?P<pass>[^']+)' on (?P<unit>[a-z ]+?) '(?P<name>[^']*)'", re.M)
 
@@ -97,6 +99,12 @@ def parse_crash(stderr: str, exit_code: int | None, signal: int | None) -> Crash
     if sig is not None or "Stack dump:" in stderr:
         return CrashReport(kind="signal", **fields)
     return CrashReport(kind="error_exit", message=_last_line(stderr), **fields)
+
+
+def crash_output_start(stderr: str) -> int:
+    """Offset of the first line of crash output in `stderr`, or its length when there is none."""
+    found = (r.search(stderr) for r in (_GLIBC_ASSERT, _DARWIN_ASSERT, _UNREACHABLE, _FATAL, _CRASH_BANNER))
+    return min((m.start() for m in found if m), default=len(stderr))
 
 
 def _last_line(stderr: str) -> str | None:
