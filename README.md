@@ -4,14 +4,13 @@ irsmith is an MCP server that lets coding agents debug LLVM, MLIR and CIRCT tool
 
 <!-- mcp-name: io.github.ambujone/irsmith -->
 
-Status: early (v0.1). Tested on macOS (Apple silicon) and Linux, with Python 3.11 and 3.13 in CI.
+Status: early (0.3.0). Used with real LLVM builds on macOS (Apple silicon). CI runs the tests on macOS and Linux with Python 3.11, 3.13 and 3.14.
 
 ## Demo
 
-[demo/pr248279.ll](https://github.com/ambujone/irsmith/blob/main/demo/pr248279.ll) is the C test from [llvm/llvm-project#248279](https://github.com/llvm/llvm-project/issues/248279), an open InstCombine crash that a maintainer confirmed, as clang -O2 hands it to the optimizer. [demo/run_demo.py](https://github.com/ambujone/irsmith/blob/main/demo/run_demo.py) drives irsmith over MCP stdio the way an agent would. One run, against an LLVM build with assertions from 2026-12-03, on an M4 Mac with other jobs running:
+[demo/pr248279.ll](https://github.com/ambujone/irsmith/blob/main/demo/pr248279.ll) is the C test from [llvm/llvm-project#248279](https://github.com/llvm/llvm-project/issues/248279), an open InstCombine crash that a maintainer confirmed, as clang -O2 hands it to the optimizer. [demo/run_demo.py](https://github.com/ambujone/irsmith/blob/main/demo/run_demo.py) drives irsmith over MCP stdio the way an agent would. A summary of one run, against an LLVM build with assertions from 2026-12-03, on an M4 Mac with other jobs running:
 
 ```
-$ uv run python demo/run_demo.py --build $IRSMITH_LLVM_BUILD
 run               0.1s  opt -passes=default<O2> -disable-output pr248279.ll
                         SIGABRT, assertion at Value.cpp:519, pass instcombine, sig:557d7f91
                         New->getType() == getType() && "replaceAllUses of value with new value of different type!"
@@ -37,8 +36,7 @@ To run from source instead:
 
 ```sh
 git clone https://github.com/ambujone/irsmith && cd irsmith && uv sync
-export IRSMITH_LLVM_BUILD=/path/to/llvm-project/build
-claude mcp add irsmith -- uv --directory "$PWD" run irsmith
+claude mcp add irsmith -e IRSMITH_LLVM_BUILD=/path/to/llvm-project/build -- uv --directory "$PWD" run irsmith
 ```
 
 Any MCP client that can launch a stdio server works the same way: the command is `uv --directory /path/to/irsmith run irsmith`.
@@ -68,7 +66,7 @@ When clang crashes, it prints the paths of a preprocessed source and a run scrip
 
 irsmith reads the stage from the stack trace when clang prints one. Unless that shows a frontend crash, it also emits the IR: if emitting it already crashes the same way, the crash is in the frontend. Apple clang prints no stack trace, so there the IR check alone decides. With `reduce: true`, the call also starts the reduce job. Each candidate must crash with the same signature, and `find_duplicates` takes the signature id as usual.
 
-On llvm/llvm-project#151623, a "Cannot select" error in the x86 backend, Apple clang 21's crash script was enough: irsmith placed the crash in the backend and reduced the 63-line IR to 12 lines around one SSE4.1 intrinsic call in 12 s.
+On [llvm/llvm-project#151623](https://github.com/llvm/llvm-project/issues/151623), a "Cannot select" error in the x86 backend, Apple clang 21's crash script was enough: irsmith placed the crash in the backend and reduced the 63-line IR to 12 lines around one SSE4.1 intrinsic call in 12 s.
 
 irsmith runs the clang that the script names, which must be an absolute path to a file named `clang`, `clang++` or `clang-<version>`. With `toolchain` set, it runs that toolchain's clang instead.
 
@@ -111,7 +109,7 @@ Not done yet:
 
 - `prove`: check a transformation with Alive2. The `reduce` oracle for miscompiles also needs it.
 - cvise in `reduce` for C and C++ files that do not come from a clang crash report, and `.fir` input for circt-reduce.
-- Testing on Linux.
+- Testing against real LLVM builds on Linux.
 
 ## Development
 

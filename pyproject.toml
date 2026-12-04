@@ -1,7 +1,7 @@
 [project]
 name = "irsmith"
 version = "0.3.0"
-description = "MCP server that helps coding agents debug LLVM, MLIR and CIRCT crashes and pass pipelines"
+description = "MCP server that helps coding agents debug LLVM, clang, MLIR and CIRCT crashes and pass pipelines"
 readme = "README.md"
 license = "MIT OR Apache-2.0"
 license-files = ["LICENSE-MIT", "LICENSE-APACHE"]
@@ -21,6 +21,7 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Software Development :: Compilers",
     "Topic :: Software Development :: Debuggers",
     "Typing :: Typed",

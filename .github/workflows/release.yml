@@ -19,6 +19,7 @@ jobs:
         run: |
           version=$(uv run python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
           test "$GITHUB_REF_NAME" = "v$version" || { echo "tag $GITHUB_REF_NAME does not match version $version"; exit 1; }
+          test "$(jq -r .version server.json)" = "$version" || { echo "server.json version does not match $version"; exit 1; }
       - run: uv run pytest -q
       - run: uv build
       - uses: actions/upload-artifact@v4

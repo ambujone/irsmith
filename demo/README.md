@@ -24,7 +24,16 @@ Options: `--passes` (default `default<O2>`), `--jobs` for llvm-reduce workers (d
 
 ## Transcript
 
-Recorded on 2026-12-04 on an M4 MacBook with other jobs running, against a Release build with assertions of llvm-project main from 2026-12-03 plus one unrelated SCEVExpander patch. Times depend on load. On the same input and machine, plain llvm-reduce with a grep test reached the same 53 lines in 16.7 s.
+Recorded on 2026-12-04 on an M4 MacBook with other jobs running, against a Release build with assertions of llvm-project main from 2026-12-03 plus one unrelated SCEVExpander patch. Times depend on load. On the same input and machine, plain llvm-reduce with a grep test reached the same 53 lines in 16.7 s. That run used this test script and command, with `LLVM` set to the build directory:
+
+```sh
+cat > test.sh <<'EOF'
+#!/bin/sh
+"$LLVM/bin/opt" -passes='default<O2>' -disable-output "$1" 2>&1 | grep -q 'replaceAllUses of value with new value of different type'
+EOF
+chmod +x test.sh
+LLVM_DISABLE_SYMBOLIZATION=1 "$LLVM/bin/llvm-reduce" --test=./test.sh -j=3 pr248279.ll -o reduced.ll
+```
 
 ```
 input: pr248279.ll (154 lines)
