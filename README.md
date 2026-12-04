@@ -68,6 +68,8 @@ When clang crashes, it prints the paths of a preprocessed source and a run scrip
 
 irsmith reads the stage from the stack trace when clang prints one. Unless that shows a frontend crash, it also emits the IR: if emitting it already crashes the same way, the crash is in the frontend. Apple clang prints no stack trace, so there the IR check alone decides. With `reduce: true`, the call also starts the reduce job. Each candidate must crash with the same signature, and `find_duplicates` takes the signature id as usual.
 
+On llvm/llvm-project#151623, a "Cannot select" error in the x86 backend, Apple clang 21's crash script was enough: irsmith placed the crash in the backend and reduced the 63-line IR to 12 lines around one SSE4.1 intrinsic call in 12 s.
+
 irsmith runs the clang that the script names, which must be an absolute path to a file named `clang`, `clang++` or `clang-<version>`. With `toolchain` set, it runs that toolchain's clang instead.
 
 ## Configuration
