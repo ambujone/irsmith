@@ -22,8 +22,9 @@ Any MCP client that can launch a stdio server works the same way: the command is
 | `run` | Runs one command under time, memory and output limits. Returns the exit status, peak memory and a crash signature: kind, message, pass, function and top stack frames, with a stable id. |
 | `diff_passes` | Runs a pipeline with `opt -print-changed`, or with `--mlir-print-ir-after-all --mlir-print-ir-after-change` for `mlir-opt` and `circt-opt`, and returns one diff hunk per pass that changed the IR, within a token budget. |
 | `reduce` | Shrinks a crashing `.ll`, `.bc` or `.mir` file with llvm-reduce, or a `.mlir` file with circt-reduce. Each candidate must crash with the same signature as the original, so the reducer cannot drift to a different bug. Runs as a job. |
+| `bisect` | Finds the commit that introduced a crash, or with `find: "fix"` the commit that fixed it. At each step it checks out the commit, runs `ninja -C <build> <targets>` in your build dir and runs the command. A failed build or an unclear result skips the commit. Runs as a job. |
 | `find_duplicates` | Searches GitHub issues for the same crash, given a signature id, a stderr handle or pasted text. Runs up to 3 searches (the assertion text, the top frame, the pass) and ranks the issues by how well they match. Uses `gh` when it is logged in, else the public API. Results are cached for 24 hours. |
-| `job_status`, `job_cancel` | Follow or stop a `reduce` job. Calls wait at most 55 seconds, because many clients drop longer calls. |
+| `job_status`, `job_cancel` | Follow or stop a `reduce` or `bisect` job. Calls wait at most 55 seconds, because many clients drop longer calls. |
 | `read_artifact` | Reads part of a stored output (stderr, IR dumps, the reduced file) by handle, with offset, limit and grep. |
 
 Commands are argv arrays, never shell strings. The first element must be a tool found in a configured toolchain, such as `opt` or `circt-opt`. Use `{input}`, `{out}` and `{tmp}` as placeholders.
@@ -58,6 +59,7 @@ build_dir = "/path/to/circt/build"
 - Children get an allowlisted environment (`PATH`, `HOME`, `LANG`, `CCACHE_*` and your `[env]` table). Tokens in the server's environment are not passed on.
 - Output streams are capped at 64 MiB each. Each job has a disk quota, and the state dir is capped at 10 GiB, with the oldest finished jobs removed first.
 - If the server dies, the next one kills the process groups it left behind.
+- `bisect` refuses to start on a tree with uncommitted changes to tracked files, during a bisect, rebase or merge, or with a build that is not Ninja. It checks that the tree is still clean before each checkout and stops if you edited a file. At the end, including on cancel, it puts HEAD back on your branch. Only one bisect runs per repository. If the server dies mid-bisect, the next server restores the branch on startup.
 - GitHub access is read-only. `gh` runs only `auth status` and `search issues`, and HTTP requests are GET requests to the issue search endpoint. `gh` is the only child that receives `GH_TOKEN` or `GITHUB_TOKEN`.
 
 ## Planned
@@ -65,7 +67,6 @@ build_dir = "/path/to/circt/build"
 Not done yet:
 
 - `prove`: check a transformation with Alive2. The `reduce` oracle for miscompiles also needs it.
-- `bisect`: find the commit that introduced a crash, in a local build.
 - cvise for C and C++ inputs, and `.fir` input for circt-reduce.
 - Testing on Linux.
 

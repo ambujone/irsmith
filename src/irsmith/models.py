@@ -243,3 +243,45 @@ class FindDuplicatesOutput(Model):
     source: Literal["gh", "api"]
     cached: bool = Field(description="True when every query was answered from the 24 h cache.")
 
+
+# bisect
+
+BisectOracleKind = Literal["crash", "custom", "exit_nonzero"]
+
+
+class BisectOracle(Model):
+    kind: BisectOracleKind = "crash"
+    match: MatchMode = "default"
+    custom_command: list[str] | None = Field(
+        None, description="For kind=custom: argv whose exit 0 means the bug is present. Use {input} for the input."
+    )
+
+
+class CommitInfo(Model):
+    sha: str
+    subject: str
+    author: str
+    date: str
+
+
+class BisectStep(Model):
+    sha: str
+    build_s: float | None
+    outcome: Literal["bad", "good", "skip"] = Field(description="bad: the bug is present. good: it is not.")
+    reason: str | None = Field(None, description="Why a step was skipped, such as build_failed or timeout.")
+
+
+class BisectResult(Model):
+    find: Literal["regression", "fix"]
+    first_bad: CommitInfo | None = Field(None, description="find=regression: the first commit with the bug.")
+    first_good: CommitInfo | None = Field(None, description="find=fix: the first commit without the bug.")
+    candidates: list[str] = Field([], description="When skipped commits hide the answer, the commits it could be.")
+    signature: Signature | None = None
+    estimated_steps: int
+    steps: list[BisectStep]
+    skipped: list[str]
+    head: str = Field(description="The branch, or the commit when HEAD was detached, that the bisect started from.")
+    restored_head: bool
+    build_dir_rebuilt: bool
+    notes: list[str] = []
+    artifacts: dict[str, str]

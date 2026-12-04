@@ -25,7 +25,7 @@ async def test_stdio_session(tmp_path, fake_bin):
         init = await session.initialize()
         assert init.server_info.name == "irsmith" and "doctor" in (init.instructions or "")
         tools = {t.name for t in (await session.list_tools()).tools}
-        assert tools == {"doctor", "run", "read_artifact", "diff_passes", "reduce", "find_duplicates",
+        assert tools == {"doctor", "run", "read_artifact", "diff_passes", "reduce", "bisect", "find_duplicates",
                          "job_status", "job_cancel"}
 
         doctor = (await session.call_tool("doctor", {})).structured_content

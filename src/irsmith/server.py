@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import signal
+import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Annotated
+from typing import Annotated, Literal
 
 import anyio
 from mcp.server.mcpserver import MCPServer
@@ -13,8 +14,10 @@ from pydantic import Field
 
 from . import config as config_module
 from .app import App
+from .bisect.driver import bisect as bisect_impl
+from .bisect.git import recover_sessions
 from .jobs import MAX_WAIT_S, JobManager
-from .models import (DiffPassesOutput, DoctorOutput, FindDuplicatesOutput, JobStatus, OracleRequest,
+from .models import (BisectOracle, DiffPassesOutput, DoctorOutput, FindDuplicatesOutput, JobStatus, OracleRequest,
                      ReadArtifactOutput, RunOutput)
 from .pipeline.passes import diff_passes as diff_passes_impl
 from .pipeline.run import run_command
@@ -28,7 +31,8 @@ Tools for debugging compilers built on LLVM, MLIR and CIRCT, run against the use
 Start with doctor to see which toolchains and tools are available. Use run to reproduce a crash and get its
 signature, reduce to shrink a crashing input to a small reproducer, and diff_passes to see which pass changed
 the IR and how. Before filing a bug, find_duplicates searches GitHub issues (read-only) for the same crash.
-reduce runs as a job: if it returns state "running", poll job_status. Large outputs come back as handles
+bisect finds the commit that introduced or fixed a crash by rebuilding the user's
+Ninja build at each step. reduce and bisect run as jobs: if one returns state "running", poll job_status. Large outputs come back as handles
 (art:<job>/<name>); read them with read_artifact. Commands are argv arrays whose first element is a tool name
 such as opt or circt-opt. Placeholders: {input}, {out}, {tmp}."""
 
@@ -53,6 +57,11 @@ async def lifespan(_: MCPServer) -> AsyncIterator[None]:
     store = Store(config.state_dir)
     procs = config.state_dir / "procs"
     await reap_orphans(procs)
+    try:
+        for note in await recover_sessions(config.state_dir):
+            print(f"irsmith: {note}", file=sys.stderr)
+    except Exception as e:  # a broken repo must not stop the server from starting
+        print(f"irsmith: could not check for interrupted bisects: {e}", file=sys.stderr)
     registry = await GroupRegistry.create(procs)
     try:
         async with anyio.create_task_group() as tg:
@@ -130,6 +139,37 @@ async def reduce(
     job_dir = app.store.new_job("reduce")
     return await _jobs().start(
         job_dir, "reduce", lambda job: reduce_impl(app, job, input, command, request, reducer, jobs),
+        budget_s=budget_s, wait_s=wait_s,
+    )
+
+
+@mcp.tool()
+async def bisect(
+    toolchain: Annotated[str, Field(description="Toolchain name from doctor. It needs a Ninja build dir inside a git checkout.")],
+    good: Annotated[str, Field(description="A commit without the bug.")],
+    bad: Annotated[str, Field(description="A commit with the bug.")],
+    command: Annotated[list[str], Field(description="argv with {input}. argv[0] is a tool name like opt, run from the build's bin dir.")],
+    input: Annotated[str, Field(description="Path substituted for {input}. It is copied first, so checkouts do not change it.")],
+    oracle: Annotated[BisectOracle | None, Field(description="How to tell bad from good. Default: the same crash signature as at bad.")] = None,
+    find: Annotated[Literal["regression", "fix"], Field(description="regression: good is older than bad. fix: bad is older than good.")] = "regression",
+    targets: Annotated[list[str] | None, Field(description="ninja targets. Default: argv[0].")] = None,
+    max_build_s: Annotated[float, Field(gt=0, le=24 * 3600)] = 1800,
+    max_steps: Annotated[int, Field(ge=1, le=100)] = 20,
+    budget_s: Annotated[float, Field(gt=0, le=72 * 3600)] = 10800,
+    restore_build: Annotated[bool, Field(description="Rebuild the targets at the original HEAD at the end.")] = True,
+    wait_s: Annotated[float, Field(ge=0, le=MAX_WAIT_S)] = 50,
+) -> JobStatus:
+    """Find the first bad (or, with find=fix, first good) commit by building and testing each step. Runs as a job.
+
+    Refuses a dirty tree or a bisect, rebase or merge in progress. HEAD and the branch are restored at the end,
+    also on cancel."""
+    app = _current()
+    job_dir = app.store.new_job("bisect")
+    return await _jobs().start(
+        job_dir, "bisect",
+        lambda job: bisect_impl(app, job, toolchain=toolchain, good=good, bad=bad, command=command, input=input,
+                                oracle=oracle or BisectOracle(), find=find, targets=targets, max_build_s=max_build_s,
+                                max_steps=max_steps, restore_build=restore_build),
         budget_s=budget_s, wait_s=wait_s,
     )
 

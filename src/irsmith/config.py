@@ -41,6 +41,8 @@ class Toolchain:
     assertions: bool | None = None
     generator: str | None = None
     github_repo: str | None = None
+    build_dir: Path | None = None
+    make_program: Path | None = None
 
 
 @dataclass
@@ -106,6 +108,7 @@ def make_toolchain(name: str, *, build_dir: Path | None = None, bin_dir: Path | 
         kind = "circt" if any(t in tools for t in CIRCT_TOOLS) else "mlir" if "mlir-opt" in tools and "opt" not in tools else "llvm"
     assertions = cache.get("LLVM_ENABLE_ASSERTIONS")
     source = cache.get("CMAKE_HOME_DIRECTORY")
+    make_program = cache.get("CMAKE_MAKE_PROGRAM")
     return Toolchain(
         name=name,
         kind=kind,
@@ -115,6 +118,8 @@ def make_toolchain(name: str, *, build_dir: Path | None = None, bin_dir: Path | 
         assertions=assertions.upper() in ("ON", "TRUE", "1", "YES") if assertions else None,
         generator=cache.get("CMAKE_GENERATOR"),
         github_repo=github_repo,
+        build_dir=build_dir,
+        make_program=Path(make_program) if make_program else None,
     )
 
 
