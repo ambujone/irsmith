@@ -118,12 +118,15 @@ async def reduce(app: App, job: Job, input: str, command: list[str], oracle: Ora
     job.report("verifying")
     checks = [await evaluate(spec, reduced) for _ in range(BASELINE_RUNS)]
     work.pin(reduced.name)
+    signature = to_signature(report) if oracle.kind == "crash" else None
+    if signature:
+        app.store.remember_signature(signature, tool=template[0], github_repo=chain.github_repo if chain else None)
     text = reduced.read_text(errors="replace")
     size = _size(reduced)
     return ReduceResult(
         reducer=name,
         toolchain=chain.name if chain else None,
-        signature=to_signature(report) if oracle.kind == "crash" else None,
+        signature=signature,
         original=_size(path),
         reduced=size,
         tests_run=tests,

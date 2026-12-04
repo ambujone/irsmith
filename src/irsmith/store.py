@@ -13,11 +13,12 @@ import shutil
 import time
 from pathlib import Path
 
-from .models import ReadArtifactOutput
+from .models import ReadArtifactOutput, Signature
 from .errors import IrsmithError
 
 _JOB_ID = re.compile(r"[a-z]-[0-9a-f]{6}")
 _HANDLE = re.compile(r"art:([a-z]-[0-9a-f]{6})/([\w.\-/]+)")
+_SIG_ID = re.compile(r"sig:([0-9a-f]{8})")
 _ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 MiB = 2**20
 
@@ -74,6 +75,7 @@ class Store:
         self.jobs = root / "jobs"
         self.total_cap = total_cap_mb * MiB
         self.min_free = min_free_mb * MiB
+        self.signatures = root / "signatures"
         self.jobs.mkdir(parents=True, exist_ok=True)
 
     def new_job(self, kind: str) -> JobDir:
@@ -111,6 +113,22 @@ class Store:
         if not path.is_file():
             raise IrsmithError("not_found", f"artifact {handle} does not exist (it may have been evicted)")
         return path
+
+    def remember_signature(self, signature: Signature, *, tool: str, github_repo: str | None,
+                           stderr: str | None = None) -> None:
+        """Record a signature so find_duplicates can look it up by id later."""
+        self.signatures.mkdir(exist_ok=True)
+        entry = {"signature": signature.model_dump(exclude_none=True), "tool": tool,
+                 "github_repo": github_repo, "stderr": stderr}
+        (self.signatures / f"{signature.id[4:]}.json").write_text(json.dumps(entry))
+
+    def recall_signature(self, signature_id: str) -> dict:
+        m = _SIG_ID.fullmatch(signature_id)
+        path = self.signatures / f"{m.group(1)}.json" if m else None
+        if path is None or not path.is_file():
+            raise IrsmithError("not_found", f"no signature {signature_id!r} was seen by this state dir",
+                               hint="pass stderr_handle or text instead")
+        return json.loads(path.read_text())
 
     def usage(self) -> tuple[int, int]:
         return tree_bytes(self.jobs), sum(1 for p in self.jobs.iterdir() if p.is_dir())

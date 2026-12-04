@@ -20,6 +20,7 @@ ErrorCode = Literal[
     "disk_quota",
     "ir_parse_mismatch",
     "rate_limited",
+    "network_error",
     "internal",
 ]
 
@@ -219,3 +220,26 @@ class DiffPassesOutput(Model):
     truncated: bool
     notes: list[str] = []
     artifacts: dict[str, str]
+
+
+# find_duplicates
+
+
+class DuplicateCandidate(Model):
+    number: int
+    title: str
+    state: Literal["open", "closed"]
+    url: str
+    score: float = Field(description="0 to 1. Higher means more likely the same crash.")
+    matched: list[str] = Field(description="What matched: message, pass, frame:<name>, title, closed.")
+    created: str | None = None
+    closed: str | None = None
+
+
+class FindDuplicatesOutput(Model):
+    repo: str
+    candidates: list[DuplicateCandidate]
+    queries: list[str]
+    source: Literal["gh", "api"]
+    cached: bool = Field(description="True when every query was answered from the 24 h cache.")
+

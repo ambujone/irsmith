@@ -39,6 +39,10 @@ async def run_command(app: App, command: list[str], input: str | None, toolchain
     artifacts = {"stdout": job.handle("run.stdout"), "stderr": job.handle("run.stderr")}
     if job.file("out").exists():
         artifacts["out"] = job.handle("out")
+    signature = None if report.kind == "clean" else to_signature(report)
+    if signature:
+        app.store.remember_signature(signature, tool=command[0], github_repo=chain.github_repo if chain else None,
+                                     stderr=artifacts["stderr"])
     job.finish()
     return RunOutput(
         exit_code=result.exit_code,
@@ -47,7 +51,7 @@ async def run_command(app: App, command: list[str], input: str | None, toolchain
         oom_killed=result.oom_killed,
         duration_s=result.duration_s,
         peak_rss_mb=result.peak_rss_mb,
-        signature=None if report.kind == "clean" else to_signature(report),
+        signature=signature,
         stderr_excerpt=stderr_excerpt(stderr),
         output_truncated=result.truncated,
         artifacts=artifacts,

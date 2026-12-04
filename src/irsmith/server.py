@@ -14,18 +14,21 @@ from pydantic import Field
 from . import config as config_module
 from .app import App
 from .jobs import MAX_WAIT_S, JobManager
-from .models import DiffPassesOutput, DoctorOutput, JobStatus, OracleRequest, ReadArtifactOutput, RunOutput
+from .models import (DiffPassesOutput, DoctorOutput, FindDuplicatesOutput, JobStatus, OracleRequest,
+                     ReadArtifactOutput, RunOutput)
 from .pipeline.passes import diff_passes as diff_passes_impl
 from .pipeline.run import run_command
 from .reduce.driver import reduce as reduce_impl
 from .proc import GroupRegistry, reap_orphans
 from .store import Store
+from .triage.search import find_duplicates as find_duplicates_impl
 
 INSTRUCTIONS = """\
 Tools for debugging compilers built on LLVM, MLIR and CIRCT, run against the user's local builds.
 Start with doctor to see which toolchains and tools are available. Use run to reproduce a crash and get its
 signature, reduce to shrink a crashing input to a small reproducer, and diff_passes to see which pass changed
-the IR and how. reduce runs as a job: if it returns state "running", poll job_status. Large outputs come back as handles
+the IR and how. Before filing a bug, find_duplicates searches GitHub issues (read-only) for the same crash.
+reduce runs as a job: if it returns state "running", poll job_status. Large outputs come back as handles
 (art:<job>/<name>); read them with read_artifact. Commands are argv arrays whose first element is a tool name
 such as opt or circt-opt. Placeholders: {input}, {out}, {tmp}."""
 
@@ -129,6 +132,19 @@ async def reduce(
         job_dir, "reduce", lambda job: reduce_impl(app, job, input, command, request, reducer, jobs),
         budget_s=budget_s, wait_s=wait_s,
     )
+
+
+@mcp.tool()
+async def find_duplicates(
+    signature_id: Annotated[str | None, Field(description="A sig:<8 hex> id from a run or reduce result.")] = None,
+    stderr_handle: Annotated[str | None, Field(description="An art:<job>/<name> handle of a crash's stderr.")] = None,
+    text: Annotated[str | None, Field(description="Crash output or an error message, pasted as text.")] = None,
+    repo: Annotated[str | None, Field(description="owner/name. Default: llvm/circt for CIRCT tools, else llvm/llvm-project.")] = None,
+    limit: Annotated[int, Field(ge=1, le=20)] = 5,
+    include_closed: bool = True,
+) -> FindDuplicatesOutput:
+    """Search GitHub issues (read-only) for reports of the same crash and rank them. Pass one of signature_id, stderr_handle or text."""
+    return await find_duplicates_impl(_current(), signature_id, stderr_handle, text, repo, limit, include_closed)
 
 
 @mcp.tool()

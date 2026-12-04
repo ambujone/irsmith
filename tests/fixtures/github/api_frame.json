@@ -1,0 +1,21 @@
+{
+ "total_count": 1,
+ "incomplete_results": false,
+ "items": [
+  {
+   "number": 186471,
+   "title": "[InstCombine] `foldSelectICmp` can produce invalid IR by copying `!fpmath` to an `i1 select`",
+   "state": "closed",
+   "state_reason": "completed",
+   "html_url": "https://github.com/llvm/llvm-project/issues/186471",
+   "created_at": "2026-03-13T17:47:39Z",
+   "closed_at": "2026-06-04T16:15:10Z",
+   "body": "Here is a crash case when reviewing https://github.com/llvm/llvm-project/pull/178070:\n\n```llvm\ndefine i1 @icmp_slt_select(i1 %cond, float %a) {\n  %lhs = select i1 %cond, float %a, float 0.0, !fpmath !0\n  %res = fcmp olt float %lhs, 10.0\n  ret i1 %res\n}\n\n!0 = !{float 2.5}\n```\n\nCrash:\n\n```sh\nfpmath requires a floating point result!\n  %res = select i1 %not.cond, i1 true, i1 %1, !fpmath !0\nLLVM ERROR: Broken module found, compilation aborted!\n```\n\nBacktrace:\n\n```sh\nStack dump:\n0.\tProgram arguments: /opt/compiler-explorer/clang-assertions-trunk/bin/opt -o /app/output.s -S -passes=instcombine <source>\n1.\tRunning pass \"verify\" on module \"<source>\"\n #0 0x0000000005b7e288 llvm::sys::PrintStackTrace(llvm::raw_ostream&, int) (/opt/compiler-explorer/clang-assertions-trunk/bin/opt+0x5b7e288)\n #1 0x0000000005b7b0b4 llvm::sys::RunSignalHandlers() (/opt/compiler-explorer/clang-assertions-trunk/bin/opt+0x5b7b0b4)\n #2 0x0000000005b7b22a SignalHandler(int, siginfo_t*, void*) Signals.cpp:0:0\n #3 0x000074d36a842520 (/lib/x86_64-linux-gnu/libc.so.6+0x42520)\n #4 0x000074d36a8969fc pthread_kill (/lib/x86_64-linux-gnu/libc.so.6+0x969fc)\n #5 0x000074d36a842476 gsignal (/lib/x86_64-linux-gnu/libc.so.6+0x4247",
+   "labels": [
+    {
+     "name": "llvm:instcombine"
+    }
+   ]
+  }
+ ]
+}

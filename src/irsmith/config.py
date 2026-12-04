@@ -21,6 +21,7 @@ ToolchainKind = Literal["llvm", "circt", "mlir"]
 LLVM_TOOLS = ["opt", "llc", "clang", "clang++", "llvm-reduce", "llvm-as", "llvm-dis", "llvm-link",
               "llvm-extract", "llvm-symbolizer", "FileCheck", "mlir-opt", "mlir-reduce", "mlir-translate"]
 CIRCT_TOOLS = ["circt-opt", "firtool", "circt-reduce", "circt-translate", "circt-verilog", "arcilator"]
+_GITHUB_REPOS = {"llvm": "llvm/llvm-project", "circt": "llvm/circt"}
 _PRIMARY = ["opt", "circt-opt", "firtool", "mlir-opt", "clang", "llc"]
 _INSTALL_HINTS = {
     "alive_tv": "build alive2 against the same LLVM as your opt, then set IRSMITH_ALIVE_TV or [tools] alive_tv",
@@ -51,6 +52,7 @@ class Config:
     toolchains: list[Toolchain] = field(default_factory=list)
     alive_tv: Path | None = None
     alive_plugin: Path | None = None
+    gh: Path | None = None
     env: dict[str, str] = field(default_factory=dict)
     allow_any_executable: bool = False
     source: Path | None = None
@@ -149,7 +151,8 @@ def load_config(cwd: Path | None = None, environ: dict[str, str] | None = None) 
     toolchains = []
     for name, build in (("llvm", environ.get("IRSMITH_LLVM_BUILD")), ("circt", environ.get("IRSMITH_CIRCT_BUILD"))):
         if build:
-            toolchains.append(make_toolchain(name, build_dir=Path(build).expanduser(), kind=name))  # type: ignore[arg-type]
+            toolchains.append(make_toolchain(name, build_dir=Path(build).expanduser(), kind=name,  # type: ignore[arg-type]
+                                             github_repo=_GITHUB_REPOS[name]))
     for name, table in data.get("toolchains", {}).items():
         if any(t.name == name for t in toolchains):
             continue
@@ -160,6 +163,7 @@ def load_config(cwd: Path | None = None, environ: dict[str, str] | None = None) 
     toolchains += _fallback_toolchains()
 
     alive_tv = environ.get("IRSMITH_ALIVE_TV") or tools.get("alive_tv") or shutil.which("alive-tv")
+    gh = tools.get("gh") or shutil.which("gh")
     return Config(
         state_dir=Path(environ.get("IRSMITH_STATE_DIR", "~/.cache/irsmith")).expanduser(),
         limits=Limits(timeout_s=limits.get("timeout_s", 120), memory_mb=limits.get("memory_mb", 8192)),
@@ -168,6 +172,7 @@ def load_config(cwd: Path | None = None, environ: dict[str, str] | None = None) 
         toolchains=toolchains,
         alive_tv=Path(alive_tv).expanduser() if alive_tv else None,
         alive_plugin=Path(tools["alive_plugin"]).expanduser() if "alive_plugin" in tools else None,
+        gh=Path(gh).expanduser() if gh else None,
         env=data.get("env", {}),
         allow_any_executable=data.get("allow_any_executable", False),
         source=source,
@@ -205,7 +210,7 @@ async def doctor(config: Config, state_bytes: int, state_jobs: int) -> DoctorOut
         "alive_tv": config.alive_tv,
         "alive_plugin": config.alive_plugin,
         "cvise": shutil.which("cvise"),
-        "gh": shutil.which("gh"),
+        "gh": config.gh,
     }
     warnings = []
     if not infos:
