@@ -4,7 +4,7 @@ irsmith is an MCP server that lets coding agents debug LLVM, MLIR and CIRCT tool
 
 <!-- mcp-name: io.github.ambujone/irsmith -->
 
-Status: early (0.3.0). Used with real LLVM builds on macOS (Apple silicon). CI runs the tests on macOS and Linux with Python 3.11, 3.13 and 3.14.
+Status: early (0.4.0). Used with real LLVM builds on macOS (Apple silicon). CI runs the tests on macOS and Linux with Python 3.11, 3.13 and 3.14.
 
 ## Demo
 
