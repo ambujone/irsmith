@@ -6,6 +6,7 @@ import signal
 import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from importlib.metadata import version
 from typing import Annotated, Literal
 
 import anyio
@@ -74,7 +75,7 @@ async def lifespan(_: MCPServer) -> AsyncIterator[None]:
         registry.path.unlink(missing_ok=True)
 
 
-mcp = MCPServer("irsmith", instructions=INSTRUCTIONS, lifespan=lifespan)
+mcp = MCPServer("irsmith", version=version("irsmith"), instructions=INSTRUCTIONS, lifespan=lifespan)
 
 
 @mcp.tool()

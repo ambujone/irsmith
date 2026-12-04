@@ -9,10 +9,31 @@ authors = [
     { name = "Ambuj Agrawal", email = "ambujone@gmail.com" }
 ]
 requires-python = ">=3.11"
+keywords = ["mcp", "mcp-server", "llvm", "mlir", "circt", "compiler", "crash", "debugging", "reduce", "bisect"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Compilers",
+    "Topic :: Software Development :: Debuggers",
+    "Typing :: Typed",
+]
 dependencies = [
     "anyio>=4.5",
     "mcp>=2.3.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/ambujone/irsmith"
+Issues = "https://github.com/ambujone/irsmith/issues"
+Source = "https://github.com/ambujone/irsmith"
 
 [project.scripts]
 irsmith = "irsmith.server:main"

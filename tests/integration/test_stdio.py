@@ -23,7 +23,7 @@ async def test_stdio_session(tmp_path, fake_bin):
     )
     async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
         init = await session.initialize()
-        assert init.server_info.name == "irsmith" and "doctor" in (init.instructions or "")
+        assert init.server_info.name == "irsmith" and init.server_info.version and "doctor" in (init.instructions or "")
         tools = {t.name for t in (await session.list_tools()).tools}
         assert tools == {"doctor", "run", "read_artifact", "diff_passes", "reduce", "bisect", "find_duplicates",
                          "job_status", "job_cancel"}
