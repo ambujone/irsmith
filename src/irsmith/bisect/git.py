@@ -73,6 +73,25 @@ class Git:
             raise IrsmithError("invalid_argument", f"{rev!r} is not a commit in {self.repo}")
         return sha
 
+    async def bisect_range(self) -> tuple[str, list[str], list[str]]:
+        """Read the bisect state from its refs: the current new commit, the commits that may
+        still be the first new one (new included), and those of them not yet tested.
+
+        Reading refs/bisect/ instead of `git bisect` messages keeps this independent of the
+        git version and its wording.
+        """
+        new, olds, skips = "", [], set()
+        for line in (await self.out("for-each-ref", "--format=%(refname) %(objectname)", "refs/bisect/")).splitlines():
+            ref, sha = line.split()
+            if ref == "refs/bisect/new":
+                new = sha
+            elif ref.startswith("refs/bisect/old-"):
+                olds.append(sha)
+            elif ref.startswith("refs/bisect/skip-"):
+                skips.add(sha)
+        remaining = (await self.out("rev-list", new, "--not", *olds)).splitlines()
+        return new, remaining, [sha for sha in remaining if sha != new and sha not in skips]
+
     async def is_ancestor(self, old: str, new: str) -> bool:
         return (await self.run("merge-base", "--is-ancestor", old, new, check=False))[0] == 0
 

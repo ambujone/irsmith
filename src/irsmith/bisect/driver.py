@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import math
 import os
-import re
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -29,8 +28,6 @@ from ..signature import signature_key, to_signature
 from .git import Git, Head, RepoLock
 
 Outcome = Literal["bad", "good", "skip"]
-_FIRST = re.compile(r"^([0-9a-f]{40}) is the first new commit", re.M)
-_SHA = re.compile(r"^[0-9a-f]{40}$", re.M)
 
 
 @dataclass
@@ -152,10 +149,14 @@ async def _search(run: _Run, head: Head, bad: str, old: str, new: str, max_steps
         found.report = run.report
         run.expect = signature_key(run.report, run.oracle.match)
 
-    _, out = await git.run("bisect", "start", "--term-old=old", "--term-new=new", "--no-checkout", new, old)
-    while (m := _FIRST.search(out)) is None:
-        if "only 'skip'ped commits left" in out:
-            found.candidates = [sha[:12] for sha in _SHA.findall(out)]
+    await git.run("bisect", "start", "--term-old=old", "--term-new=new", "--no-checkout", new, old)
+    while True:
+        first_new, remaining, untested = await git.bisect_range()
+        if not untested:
+            if remaining == [first_new]:
+                found.found = first_new
+            else:
+                found.candidates = [sha[:12] for sha in remaining]
             return found
         if len(found.steps) > max_steps:
             found.notes.append(f"stopped after max_steps={max_steps}: the change is after {found.old[:12]} "
@@ -171,10 +172,8 @@ async def _search(run: _Run, head: Head, bad: str, old: str, new: str, max_steps
         elif term == "old":
             found.old = sha
         code, out = await git.run("bisect", term, sha, check=False)
-        if code != 0 and "only 'skip'ped commits left" not in out:
+        if code != 0 and sha in (await git.bisect_range())[2]:
             raise IrsmithError("internal", f"git bisect {term} failed: {(out.splitlines() or [''])[-1]}")
-    found.found = m.group(1)
-    return found
 
 
 async def _commit_info(git: Git, sha: str) -> CommitInfo:
