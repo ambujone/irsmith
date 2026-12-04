@@ -223,6 +223,10 @@ async def doctor(config: Config, state_bytes: int, state_jobs: int) -> DoctorOut
     for info in infos:
         if info.assertions is False:
             warnings.append(f"{info.name}: assertions are off, so most assertion crashes will not show up")
+    unsymbolized = [t.name for t in config.toolchains if "llvm-symbolizer" not in t.tools]
+    if unsymbolized and not shutil.which("llvm-symbolizer"):
+        warnings.append(f"{', '.join(unsymbolized)}: no llvm-symbolizer in the bin dir or on PATH, so stack frames are "
+                        "unnamed, or on macOS often name the wrong function. Build it with ninja llvm-symbolizer")
     return DoctorOutput(
         config_file=str(config.source) if config.source else None,
         toolchains=infos,

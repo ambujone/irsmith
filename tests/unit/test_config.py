@@ -32,6 +32,17 @@ def test_resolve_prefers_toolchain_by_extension(tmp_path, fake_bin):
 
 
 @pytest.mark.anyio
+async def test_doctor_warns_when_frames_cannot_be_symbolized(tmp_path, fake_bin, monkeypatch):
+    monkeypatch.setenv("PATH", "")
+    config = load_config(tmp_path, {"HOME": str(tmp_path), "PATH": ""})
+    config.toolchains = [make_toolchain("a", bin_dir=fake_bin, kind="llvm")]
+    assert any(w.startswith("a: no llvm-symbolizer") for w in (await doctor(config, 0, 0)).warnings)
+    (fake_bin / "llvm-symbolizer").symlink_to(fake_bin / "opt")
+    config.toolchains = [make_toolchain("a", bin_dir=fake_bin, kind="llvm")]
+    assert not any("llvm-symbolizer" in w for w in (await doctor(config, 0, 0)).warnings)
+
+
+@pytest.mark.anyio
 @pytest.mark.skipif(not has_tool(LLVM_BUILD, "opt"), reason="no LLVM build")
 async def test_doctor_finds_real_llvm_build(tmp_path):
     env = {"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", "IRSMITH_LLVM_BUILD": str(LLVM_BUILD)}
