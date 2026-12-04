@@ -22,7 +22,8 @@ from ..config import Toolchain
 from ..errors import IrsmithError
 from ..jobs import Job
 from ..models import BisectOracle, BisectResult, BisectStep, CommitInfo, Signature
-from ..oracle.spec import REJECT, classify
+from ..oracle.check import REJECT
+from ..oracle.spec import classify
 from ..proc import RunResult
 from ..signature.normalize import signature_key
 from ..signature.report import CrashReport

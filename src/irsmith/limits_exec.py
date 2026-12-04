@@ -8,7 +8,6 @@ fork-time callbacks, which are unsafe in a threaded process.
 
 import os
 import resource
-import signal
 import sys
 
 
@@ -21,9 +20,18 @@ def _lower(limit: int, value: int) -> None:
 
 def _die_with_parent() -> None:
     import ctypes
+    import signal
 
     PR_SET_PDEATHSIG = 1
     ctypes.CDLL(None, use_errno=True).prctl(PR_SET_PDEATHSIG, signal.SIGKILL)
+
+
+def limit(cpu_s: int | None) -> None:
+    """Lower this process's core and CPU limits. Children inherit them, so the
+    reducer's oracle calls this on itself before it spawns the tool."""
+    _lower(resource.RLIMIT_CORE, 0)
+    if cpu_s:
+        _lower(resource.RLIMIT_CPU, cpu_s)
 
 
 def main(args: list[str]) -> None:
@@ -33,9 +41,7 @@ def main(args: list[str]) -> None:
     options, argv = args[:split], args[split + 1 :]
     flags = dict(zip(options[::2], map(int, options[1::2])))
 
-    _lower(resource.RLIMIT_CORE, 0)
-    if cpu := flags.get("--cpu"):
-        _lower(resource.RLIMIT_CPU, cpu)
+    limit(flags.get("--cpu"))
     if sys.platform == "linux":
         _die_with_parent()
 

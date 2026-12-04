@@ -13,7 +13,8 @@ from ..config import Toolchain
 from ..jobs import Job
 from ..models import FileSize, OracleRequest, ReduceResult, Signature, Verification
 from ..errors import IrsmithError
-from ..oracle.spec import Expect, OracleSpec, evaluate, log_counts, run_candidate, write_test_script
+from ..oracle.check import Expect, Spec
+from ..oracle.spec import evaluate, log_counts, run_candidate
 from ..signature.normalize import signature_key
 from ..signature.report import CrashReport
 
@@ -46,7 +47,7 @@ def _reducer_argv(name: str, exe: Path, test: Path, source: Path, out: Path, job
     return [str(exe), str(source), f"--test={test}", "-o", str(out)]
 
 
-async def _baseline(spec: OracleSpec, source: Path, oracle: OracleRequest) -> tuple[list[CrashReport], float]:
+async def _baseline(spec: Spec, source: Path, oracle: OracleRequest) -> tuple[list[CrashReport], float]:
     reports, slowest = [], 0.0
     for _ in range(BASELINE_RUNS):
         result, report = await run_candidate(spec, source)
@@ -81,8 +82,8 @@ async def reduce(app: App, job: Job, input: str, command: list[str], oracle: Ora
     shutil.copyfile(path, source)
     argv = [str(exe), *template[1:]]
     env = child_env(app.config, work, chain, {"LLVM_DISABLE_SYMBOLIZATION": "1"})
-    spec = OracleSpec(argv=argv, env=env, timeout_s=app.config.limits.timeout_s,
-                      memory_mb=app.config.limits.memory_mb, log=str(work.file("oracle.log")))
+    spec = Spec(argv=argv, env=env, timeout_s=app.config.limits.timeout_s, memory_mb=app.config.limits.memory_mb,
+                log=str(work.file("oracle.log")))
 
     job.report("baseline")
     if oracle.kind == "crash":
@@ -94,7 +95,7 @@ async def reduce(app: App, job: Job, input: str, command: list[str], oracle: Ora
     spec.timeout_s = max(2.0, 3 * slowest)
     if oracle.kind == "crash":
         spec.expect = Expect(kind=report.kind, key=signature_key(report, oracle.match), match=oracle.match)
-    test = write_test_script(spec, work.path)
+    test = spec.write_test(work.path)
 
     reduced = work.file(f"reduced{path.suffix}")
     workers = jobs or max(1, min((os.cpu_count() or 2) // 2, 8))
