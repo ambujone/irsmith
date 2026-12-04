@@ -1,0 +1,4 @@
+broken.ll:1:1: error: expected top-level entity
+garbage
+^
+Could not read bitcode from 'broken.ll'

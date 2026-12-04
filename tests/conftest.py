@@ -38,6 +38,7 @@ def fake_bin(tmp_path: Path) -> Path:
     for name in ("opt", "circt-opt"):
         write_wrapper(bin_dir / name, FAKES / "fake_opt.py")
     write_wrapper(bin_dir / "llvm-reduce", FAKES / "fake_llvm_reduce.py")
+    write_wrapper(bin_dir / "alive-tv", FAKES / "fake_alive_tv.py")
     return bin_dir
 
 

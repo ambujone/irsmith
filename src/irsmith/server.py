@@ -20,9 +20,10 @@ from .bisect.git import recover_sessions
 from .clang.crash import inspect as inspect_clang_crash, reduce_crash
 from .jobs import MAX_WAIT_S, JobManager
 from .models import (BisectOracle, ClangCrashOutput, DiffPassesOutput, DoctorOutput, FindDuplicatesOutput, JobStatus,
-                     OracleRequest, ReadArtifactOutput, RunOutput)
+                     OracleRequest, ProveOutput, ReadArtifactOutput, RunOutput)
 from .pipeline.passes import diff_passes as diff_passes_impl
 from .pipeline.run import run_command
+from .prove.driver import prove as prove_impl
 from .reduce.driver import reduce as reduce_impl
 from .proc import GroupRegistry, reap_orphans
 from .store import Store
@@ -32,7 +33,8 @@ INSTRUCTIONS = """\
 Tools for debugging compilers built on LLVM, MLIR and CIRCT, run against the user's local builds.
 Start with doctor to see which toolchains and tools are available. Use run to reproduce a crash and get its
 signature, reduce to shrink a crashing input to a small reproducer, and diff_passes to see which pass changed
-the IR and how. Before filing a bug, find_duplicates searches GitHub issues (read-only) for the same crash.
+the IR and how. prove checks with Alive2 that a transformation is correct and returns a counterexample when it
+is not. Before filing a bug, find_duplicates searches GitHub issues (read-only) for the same crash.
 bisect finds the commit that introduced or fixed a crash by rebuilding the user's
 Ninja build at each step. When clang crashes and prints a preprocessed source and run script, from_clang_crash
 reruns the script's -cc1 command, says whether the crash is in the frontend or in LLVM, and can reduce it.
@@ -125,6 +127,24 @@ async def diff_passes(
 ) -> DiffPassesOutput:
     """Run a pipeline and show, pass by pass, which passes changed the IR, as unified diff hunks."""
     return await diff_passes_impl(_current(), input, pipeline, tool, toolchain, function, extra_args or [], max_tokens, context)
+
+
+@mcp.tool()
+async def prove(
+    source: Annotated[str, Field(description="Path to the .ll/.bc file before the transformation.")],
+    target: Annotated[str | None, Field(description="Path to the IR after it. Functions are matched by name.")] = None,
+    pipeline: Annotated[str | None, Field(description="Instead of target: the opt -passes= value. irsmith runs your opt on source to get the target.")] = None,
+    toolchain: Annotated[str | None, Field(description="Toolchain whose opt runs the pipeline.")] = None,
+    functions: Annotated[list[str] | None, Field(description="Only check these functions.")] = None,
+    timeout_s: Annotated[float, Field(gt=0, le=3600)] = 120,
+    smt_timeout_ms: Annotated[int, Field(ge=100, le=3_600_000, description="alive-tv's limit per SMT query.")] = 10000,
+    smt_memory_mb: Annotated[int, Field(ge=64, le=65536, description="alive-tv's approximate SMT memory limit.")] = 1024,
+) -> ProveOutput:
+    """Check with Alive2's alive-tv that target refines source, so the transformation is correct. Give target, or
+    pipeline, or neither when source holds functions named src and tgt. For a miscompile, returns the function and
+    a counterexample."""
+    return await prove_impl(_current(), source, target, pipeline, toolchain, functions or [], timeout_s,
+                            smt_timeout_ms, smt_memory_mb)
 
 
 @mcp.tool()

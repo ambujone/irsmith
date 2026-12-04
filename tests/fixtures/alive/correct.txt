@@ -1,0 +1,15 @@
+
+----------------------------------------
+define i32 @src(i32 %x) {
+#0:
+  %r = add nsw i32 %x, %x
+  ret i32 %r
+}
+=>
+define i32 @tgt(i32 %x) {
+#0:
+  %r = shl i32 %x, 1
+  ret i32 %r
+}
+Transformation seems to be correct!
+

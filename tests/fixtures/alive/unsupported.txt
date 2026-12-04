@@ -1,0 +1,2 @@
+ERROR: Unsupported instruction:   %v = atomicrmw add ptr %p, i32 1 seq_cst, align 4
+ERROR: Could not translate 'src' to Alive IR

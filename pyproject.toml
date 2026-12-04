@@ -49,7 +49,7 @@ packages = ["src/irsmith"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["llvm: needs the LLVM build in IRSMITH_LLVM_BUILD", "circt: needs the CIRCT build in IRSMITH_CIRCT_BUILD",
-           "clang: needs a clang, from IRSMITH_LLVM_BUILD or on PATH"]
+           "clang: needs a clang, from IRSMITH_LLVM_BUILD or on PATH", "alive: needs alive-tv in IRSMITH_ALIVE_TV"]
 
 [dependency-groups]
 dev = [

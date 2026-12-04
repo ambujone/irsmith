@@ -204,6 +204,39 @@ class DiffPassesOutput(Model):
     paths: dict[str, str] = {}
 
 
+# prove
+
+ProveVerdict = Literal["correct", "incorrect", "unknown", "error"]
+
+
+class Counterexample(Model):
+    inputs: list[str] = Field(description="Input values that show the bug, as alive-tv prints them.")
+    source_value: str | None = None
+    target_value: str | None = None
+
+
+class ProveCounts(Model):
+    correct: int
+    incorrect: int
+    unknown: int
+    error: int
+
+
+class ProveOutput(Model):
+    verdict: ProveVerdict = Field(
+        description="correct: every function that was compared verified. incorrect: alive-tv found a counterexample. "
+                    "unknown: it could not decide, for example on an SMT timeout. error: it could not check, for "
+                    "example on IR that Alive2 does not support.")
+    function: str | None = Field(None, description="The first function that did not verify.")
+    reason: str | None = Field(None, description="alive-tv's error, such as Value mismatch, or why nothing was checked.")
+    counterexample: Counterexample | None = None
+    functions: ProveCounts = Field(description="How many functions got each verdict.")
+    crash: Signature | None = Field(None, description="Set when opt failed to make the target. Nothing was checked.")
+    duration_s: float
+    output_tail: list[str] = Field(description="The last lines of alive-tv's output, unless the verdict is correct.")
+    artifacts: dict[str, str]
+
+
 # find_duplicates
 
 

@@ -24,7 +24,8 @@ CIRCT_TOOLS = ["circt-opt", "firtool", "circt-reduce", "circt-translate", "circt
 _GITHUB_REPOS = {"llvm": "llvm/llvm-project", "circt": "llvm/circt"}
 _PRIMARY = ["opt", "circt-opt", "firtool", "mlir-opt", "clang", "llc"]
 INSTALL_HINTS = {
-    "alive_tv": "build alive2 against the same LLVM as your opt, then set IRSMITH_ALIVE_TV or [tools] alive_tv",
+    "alive_tv": "build alive2 with -DBUILD_TV=1 against an LLVM built with RTTI and EH on, then set IRSMITH_ALIVE_TV "
+                "or [tools] alive_tv",
     "alive_plugin": "build alive2 with the tv plugin, then set [tools] alive_plugin",
     "cvise": "brew install cvise, or apt install cvise",
     "gh": "brew install gh, then gh auth login",

@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.ambujone/irsmith",
   "title": "irsmith",
-  "description": "Debug LLVM, MLIR and CIRCT crashes: run, reduce, bisect and diff passes with your local builds",
+  "description": "Debug LLVM, MLIR and CIRCT crashes: run, reduce, bisect, diff passes and prove, with local builds",
   "repository": {
     "url": "https://github.com/ambujone/irsmith",
     "source": "github"
@@ -27,6 +27,12 @@
         {
           "name": "IRSMITH_CIRCT_BUILD",
           "description": "CIRCT build directory, the one that contains bin/circt-opt.",
+          "format": "filepath",
+          "isRequired": false
+        },
+        {
+          "name": "IRSMITH_ALIVE_TV",
+          "description": "Path to Alive2's alive-tv, which the prove tool runs.",
           "format": "filepath",
           "isRequired": false
         }

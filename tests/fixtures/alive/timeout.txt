@@ -1,0 +1,19 @@
+
+----------------------------------------
+define i64 @src(i64 %x, i64 %y) {
+#0:
+  %m = mul i64 %x, %y
+  %d = udiv i64 %m, %y
+  %r = urem i64 %d, 7
+  ret i64 %r
+}
+=>
+define i64 @tgt(i64 %x, i64 %y) {
+#0:
+  %m = mul i64 %y, %x
+  %d = udiv i64 %m, %y
+  %r = urem i64 %d, 7
+  ret i64 %r
+}
+ERROR: Timeout
+

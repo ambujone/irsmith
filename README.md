@@ -1,6 +1,6 @@
 # irsmith
 
-irsmith is an MCP server that lets coding agents debug LLVM, MLIR and CIRCT tools using your own local builds. It runs a compiler command and reads the crash signature, shrinks a crashing input to a small reproducer, and shows which pass changed the IR and how. It can also start from the report that clang prints when it crashes.
+irsmith is an MCP server that lets coding agents debug LLVM, MLIR and CIRCT tools using your own local builds. It runs a compiler command and reads the crash signature, shrinks a crashing input to a small reproducer, and shows which pass changed the IR and how. It checks with Alive2 that a transformation is correct, and can also start from the report that clang prints when it crashes.
 
 <!-- mcp-name: io.github.ambujone/irsmith -->
 
@@ -48,6 +48,7 @@ Any MCP client that can launch a stdio server works the same way: the command is
 | `doctor` | Lists toolchains (version, git revision, assertions on or off), optional tools (alive-tv, cvise, gh) and state dir usage. |
 | `run` | Runs one command under time, memory and output limits. Returns the exit status, peak memory and a crash signature: kind, message, pass, function and top stack frames, with a stable id. |
 | `diff_passes` | Runs a pipeline with `opt -print-changed`, or with `--mlir-print-ir-after-all --mlir-print-ir-after-change` for `mlir-opt` and `circt-opt`, and returns one diff hunk per pass that changed the IR, within a token budget. If the tool crashes partway, it returns the passes that finished and the crash signature. |
+| `prove` | Checks with Alive2's `alive-tv` that a transformation is correct. Takes the IR before and after, or the IR and an `opt` pipeline that irsmith runs with your `opt`. Returns correct, incorrect, unknown or error, and for a miscompile the function, the reason and a counterexample: the inputs and the source and target values. |
 | `reduce` | Shrinks a crashing `.ll`, `.bc` or `.mir` file with llvm-reduce, or a `.mlir` file with circt-reduce. Each candidate must crash with the same signature as the original, so the reducer cannot drift to a different bug. Runs as a job. |
 | `bisect` | Finds the commit that introduced a crash, or with `find: "fix"` the commit that fixed it. At each step it checks out the commit, runs `ninja -C <build> <targets>` in your build dir and runs the command. A failed build or an unclear result skips the commit. Runs as a job. |
 | `from_clang_crash` | Starts from the run script that clang prints when it crashes. Reruns its `clang -cc1` command, returns the crash signature and whether the crash is in the frontend or in LLVM, and can reduce it. See [When clang crashes](https://github.com/ambujone/irsmith#when-clang-crashes). |
@@ -69,6 +70,26 @@ irsmith reads the stage from the stack trace when clang prints one. Unless that 
 On [llvm/llvm-project#151623](https://github.com/llvm/llvm-project/issues/151623), a "Cannot select" error in the x86 backend, Apple clang 21's crash script was enough: irsmith placed the crash in the backend and reduced the 63-line IR to 12 lines around one SSE4.1 intrinsic call in 12 s.
 
 irsmith runs the clang that the script names, which must be an absolute path to a file named `clang`, `clang++` or `clang-<version>`. With `toolchain` set, it runs that toolchain's clang instead.
+
+## Checking a transformation with Alive2
+
+`prove` runs [Alive2](https://github.com/AliveToolkit/alive2)'s `alive-tv` on the IR before and after a transformation. Give it two files, one file and an `opt` pipeline, or one file with functions named `src` and `tgt`. For this file, where `@tgt` adds `nsw`:
+
+```llvm
+define i32 @src(i32 %x) {
+  %r = add i32 %x, 1
+  ret i32 %r
+}
+
+define i32 @tgt(i32 %x) {
+  %r = add nsw i32 %x, 1
+  ret i32 %r
+}
+```
+
+it returns verdict `incorrect`, reason `Target is more poisonous than source` and the input `i32 %x = #x7fffffff (2147483647)`, for which the source returns `#x80000000` and the target returns `poison`. `timeout_s` limits the whole run, and `smt_timeout_ms` and `smt_memory_mb` are passed to `alive-tv`. An SMT timeout gives verdict `unknown`.
+
+To get `alive-tv`, build LLVM with `-DLLVM_ENABLE_RTTI=ON -DLLVM_ENABLE_EH=ON`, then build Alive2 against it with `-DBUILD_TV=1` as its README shows. Set `IRSMITH_ALIVE_TV` to the `alive-tv` binary.
 
 ## Configuration
 
@@ -107,7 +128,6 @@ build_dir = "/path/to/circt/build"
 
 Not done yet:
 
-- `prove`: check a transformation with Alive2. The `reduce` oracle for miscompiles also needs it.
 - cvise in `reduce` for C and C++ files that do not come from a clang crash report, and `.fir` input for circt-reduce.
 - Testing against real LLVM builds on Linux.
 
@@ -117,7 +137,7 @@ Not done yet:
 uv run pytest
 ```
 
-The integration tests use the builds in `IRSMITH_LLVM_BUILD` and `IRSMITH_CIRCT_BUILD` and are skipped when those are missing. The clang tests use the clang in `IRSMITH_LLVM_BUILD`, else the one on `PATH`.
+The integration tests use the builds in `IRSMITH_LLVM_BUILD` and `IRSMITH_CIRCT_BUILD` and the `alive-tv` in `IRSMITH_ALIVE_TV`, and are skipped when those are missing. The clang tests use the clang in `IRSMITH_LLVM_BUILD`, else the one on `PATH`.
 
 ## License
 

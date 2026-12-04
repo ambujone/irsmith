@@ -1,0 +1,30 @@
+
+----------------------------------------
+define i32 @src(i32 %x) {
+#0:
+  %r = add i32 %x, 1
+  ret i32 %r
+}
+=>
+define i32 @tgt(i32 %x) {
+#0:
+  %r = add nsw i32 %x, 1
+  ret i32 %r
+}
+Transformation doesn't verify!
+
+ERROR: Target is more poisonous than source
+
+NOTE: The counterexample is unique.
+
+Example:
+i32 %x = #x7fffffff (2147483647)
+
+Source:
+i32 %r = #x80000000 (2147483648, -2147483648)
+
+Target:
+i32 %r = poison
+Source value: #x80000000 (2147483648, -2147483648)
+Target value: poison
+
