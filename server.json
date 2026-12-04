@@ -1,0 +1,36 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.ambujone/irsmith",
+  "title": "irsmith",
+  "description": "Debug LLVM, MLIR and CIRCT crashes: run, reduce, bisect and diff passes with your local builds",
+  "repository": {
+    "url": "https://github.com/ambujone/irsmith",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "irsmith",
+      "version": "0.1.0",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "IRSMITH_LLVM_BUILD",
+          "description": "LLVM build directory, the one that contains bin/opt. Without it, irsmith looks for Homebrew LLVM and tools on PATH.",
+          "format": "filepath",
+          "isRequired": false
+        },
+        {
+          "name": "IRSMITH_CIRCT_BUILD",
+          "description": "CIRCT build directory, the one that contains bin/circt-opt.",
+          "format": "filepath",
+          "isRequired": false
+        }
+      ]
+    }
+  ]
+}

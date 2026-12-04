@@ -2,6 +2,8 @@
 
 irsmith is an MCP server that lets coding agents debug LLVM, MLIR and CIRCT tools using your own local builds. It runs a compiler command and reads the crash signature, shrinks a crashing input to a small reproducer, and shows which pass changed the IR and how.
 
+<!-- mcp-name: io.github.ambujone/irsmith -->
+
 Status: early (v0.1). Tested on macOS (Apple silicon) and Linux, with Python 3.11 and 3.13 in CI.
 
 ## Demo
