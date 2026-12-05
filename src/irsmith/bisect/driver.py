@@ -17,7 +17,7 @@ from typing import Literal
 
 import anyio
 
-from ..app import App, existing_file, substitute
+from ..app import App, existing_file, refuse_plugins, substitute
 from ..config import Toolchain
 from ..errors import IrsmithError
 from ..jobs import Job
@@ -192,6 +192,7 @@ async def bisect(app: App, job: Job, *, toolchain: str, good: str, bad: str, com
         raise IrsmithError("invalid_argument", "the command must contain {input} where the input file goes")
     if not command or any("/" in name for name in [command[0], *(targets or [])]):
         raise IrsmithError("invalid_argument", "command[0] and targets must be tool names such as opt, not paths")
+    refuse_plugins(app.config, [*command[1:], *template[1:]])
     path = existing_file(input)
     source = job.dir.file(f"input{path.suffix}")
     shutil.copyfile(path, source)  # checkouts must not change the input

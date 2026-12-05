@@ -83,3 +83,17 @@ async def test_stdio_clang_crash(tmp_path, fake_bin):
         assert not result.is_error and out["stage"] == "backend" and out["reducer"] == "llvm-reduce"
         assert out["job"]["state"] == "succeeded", out["job"]
         assert out["job"]["result"]["reproducer"] == "BACKEND_CRASH\nMARK\n"
+
+
+async def test_stdio_warns_about_a_build_dir_without_tools(tmp_path):
+    errlog = tmp_path / "stderr.txt"
+    params = StdioServerParameters(
+        command=sys.executable, args=["-m", "irsmith"], cwd=tmp_path,
+        env={"IRSMITH_STATE_DIR": str(tmp_path / "state"), "HOME": str(tmp_path), "PATH": os.environ["PATH"],
+             "IRSMITH_LLVM_BUILD": str(tmp_path / "build")},
+    )
+    with errlog.open("w") as err:
+        async with stdio_client(params, errlog=err) as (read, write), ClientSession(read, write) as session:
+            await session.initialize()
+            await session.list_tools()
+    assert f"irsmith: IRSMITH_LLVM_BUILD: no tools in {tmp_path / 'build' / 'bin'}" in errlog.read_text()

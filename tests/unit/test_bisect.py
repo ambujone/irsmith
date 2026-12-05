@@ -134,6 +134,9 @@ async def test_refusals_change_nothing(app, repo):
     status = await run_bisect(app, **args(repo, good=repo["shas"][24], bad=repo["shas"][0]))
     assert status.error.code == "invalid_argument" and "ancestor" in status.error.message
 
+    status = await run_bisect(app, **args(repo, command=["opt", "-load", "p.so", "{input}"]))
+    assert status.error.code == "invalid_argument" and "plugin" in status.error.message
+
     status = await run_bisect(app, **args(repo, bad=repo["shas"][10]))
     assert status.error.code == "not_reproducible" and "HEAD restored to main" in status.progress.message
     assert_on_main(repo)

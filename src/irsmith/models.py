@@ -191,11 +191,15 @@ class PassChange(Model):
 
 
 class DiffPassesOutput(Model):
-    passes_run: int | None = Field(description="Null when the tool does not report unchanged passes (MLIR).")
+    passes_run: int | None = Field(description="Null when unknown: MLIR does not report unchanged passes, and output "
+                                               "past the output cap is lost.")
     passes_changed: int
     changes: list[PassChange]
-    omitted_hunks: int
-    truncated: bool
+    omitted_hunks: int = Field(description="Changed passes whose hunk is not shown, listed or not.")
+    omitted_changes: int = Field(description="Changed passes left out of changes to fit max_tokens.")
+    omitted_by_pass: dict[str, int] = Field({}, description="How often each pass in omitted_changes changed the IR, "
+                                                            "most often first. Rare passes may be missing.")
+    truncated: bool = Field(description="True when anything was left out. notes say what and how to see it.")
     crash: Signature | None = Field(
         None, description="Set when the tool crashed partway. changes then cover the passes that finished before it."
     )

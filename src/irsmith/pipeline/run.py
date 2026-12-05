@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import signal as signals
 
-from ..app import App, existing_file, substitute
+from ..app import App, existing_file, refuse_plugins, substitute
 from ..config import Toolchain
 from ..models import RunOutput, Signature
 from ..signature.parse import parse_crash
@@ -27,6 +27,7 @@ def stderr_excerpt(stderr: str) -> list[str]:
 async def run_command(app: App, command: list[str], input: str | None, toolchain: str | None, timeout_s: float) -> RunOutput:
     input_path = existing_file(input) if input else None
     chain, exe = app.config.resolve(command[0], toolchain, input_path)
+    refuse_plugins(app.config, command[1:])
     job = app.store.new_job("run")
     values = {"out": str(job.file("out")), "tmp": str(job.tmp)}
     if input_path:

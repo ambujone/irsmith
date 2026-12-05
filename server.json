@@ -2,17 +2,17 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.ambujone/irsmith",
   "title": "irsmith",
-  "description": "Debug LLVM, MLIR and CIRCT crashes: run, reduce, bisect, diff passes and prove, with local builds",
+  "description": "Debug LLVM, clang and CIRCT crashes: run, reduce, bisect, diff passes and prove, with local builds",
   "repository": {
     "url": "https://github.com/ambujone/irsmith",
     "source": "github"
   },
-  "version": "0.4.0",
+  "version": "0.5.0",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "irsmith",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

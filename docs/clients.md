@@ -2,13 +2,13 @@
 
 irsmith is a stdio MCP server. Every client below starts it with `uvx irsmith` and passes your LLVM build in `IRSMITH_LLVM_BUILD`. Replace `/path/to/llvm-project/build` with your build directory, the one that contains `bin/opt`. For CIRCT, add `IRSMITH_CIRCT_BUILD` the same way.
 
-You need [uv](https://docs.astral.sh/uv/getting-started/installation/). The first `uvx irsmith` downloads irsmith and its dependencies. To do that before a client starts it, run this once. It exits as soon as stdin closes:
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/). The first `uvx irsmith` downloads irsmith and its dependencies. To do that before a client starts it, and to check what irsmith finds, run this once:
 
 ```sh
-uvx irsmith < /dev/null
+IRSMITH_LLVM_BUILD=/path/to/llvm-project/build uvx irsmith doctor
 ```
 
-irsmith runs on macOS and Linux. After setup, ask the agent to call `doctor`. It lists the toolchains and tools irsmith found.
+It prints the toolchains and tools irsmith found and what is missing, and exits with status 1 when it found no tools. irsmith runs on macOS and Linux. After setup, the agent can call the `doctor` tool for the same report.
 
 ## Claude Code
 

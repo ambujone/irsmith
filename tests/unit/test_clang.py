@@ -163,6 +163,13 @@ async def test_frontend_crash_reduces_the_source_with_cvise(app, tmp_path, fake_
     assert (tmp_path / "t-1a2b3c.c").read_text().count("filler") == 60
 
 
+async def test_plugin_in_the_run_script_is_refused(app, tmp_path, fake_clang):
+    script = crash_report(tmp_path, fake_clang, "BACKEND_CRASH\nMARK")
+    script.write_text(script.read_text().replace(' "-O2"', ' "-O2" "-load" "/tmp/plugin.so"'))
+    with pytest.raises(IrsmithError, match="-load makes the tool load a plugin"):
+        await inspect(app, str(script), None, None, None, "auto", 30)
+
+
 async def test_command_that_does_not_crash(app, tmp_path, fake_clang):
     script = crash_report(tmp_path, fake_clang, "int fine;")
     out, plan, problem = await inspect(app, str(script), None, None, None, "auto", 30)

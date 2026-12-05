@@ -15,6 +15,7 @@ from .proc import GroupRegistry, RunResult, run
 from .store import JobDir, Store
 
 _PASS_THROUGH = ("PATH", "HOME", "LANG")
+_PLUGIN_FLAGS = ("load", "load-pass-plugin", "load-dialect-plugin", "fpass-plugin", "fplugin")
 
 
 def child_env(config: Config, job: JobDir, toolchain: Toolchain | None, extra: dict[str, str] | None = None) -> dict[str, str]:
@@ -33,6 +34,17 @@ def substitute(argv: list[str], values: dict[str, str]) -> list[str]:
             arg = arg.replace("{" + key + "}", value)
         out.append(arg)
     return out
+
+
+def refuse_plugins(config: Config, args: list[str]) -> None:
+    """Refuse flags such as -load that make a tool load a plugin and run its code, unless the config allows them."""
+    if config.allow_plugins:
+        return
+    for arg in args:
+        if arg.startswith("-") and arg.lstrip("-").split("=", 1)[0] in _PLUGIN_FLAGS:
+            raise IrsmithError("invalid_argument", f"{arg} makes the tool load a plugin and run its code, so irsmith "
+                               "refuses it", hint="if you trust the plugin, set allow_plugins = true at the top of "
+                               "the irsmith config file")
 
 
 def existing_file(path: str) -> Path:

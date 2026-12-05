@@ -7,10 +7,11 @@ import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from importlib.metadata import version
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 import anyio
 from mcp.server.mcpserver import MCPServer
+from mcp.types import Tool as MCPTool
 from pydantic import Field
 
 from . import config as config_module
@@ -30,7 +31,7 @@ from .store import Store
 from .triage.search import find_duplicates as find_duplicates_impl
 
 INSTRUCTIONS = """\
-Tools for debugging compilers built on LLVM, MLIR and CIRCT, run against the user's local builds.
+Tools for debugging LLVM and CIRCT tools, run against the user's local builds.
 Start with doctor to see which toolchains and tools are available. Use run to reproduce a crash and get its
 signature, reduce to shrink a crashing input to a small reproducer, and diff_passes to see which pass changed
 the IR and how. prove checks with Alive2 that a transformation is correct and returns a counterexample when it
@@ -60,6 +61,8 @@ def _jobs() -> JobManager:
 async def lifespan(_: MCPServer) -> AsyncIterator[None]:
     global _app
     config = config_module.load_config()
+    for warning in config.warnings:
+        print(f"irsmith: {warning}", file=sys.stderr)
     store = Store(config.state_dir)
     procs = config.state_dir / "procs"
     await reap_orphans(procs)
@@ -80,7 +83,32 @@ async def lifespan(_: MCPServer) -> AsyncIterator[None]:
         registry.path.unlink(missing_ok=True)
 
 
-mcp = MCPServer("irsmith", version=version("irsmith"), instructions=INSTRUCTIONS, lifespan=lifespan)
+def trim_schema(schema: Any, output: bool) -> Any:
+    """Drop the title pydantic gives every model and property, which only repeats its name. Output schemas also
+    lose their defaults, because every result includes every field."""
+    if isinstance(schema, list):
+        return [trim_schema(s, output) for s in schema]
+    if not isinstance(schema, dict):
+        return schema
+    trimmed = {}
+    for key, value in schema.items():
+        if key == "title" or output and key == "default":
+            continue
+        if key in ("properties", "$defs"):
+            trimmed[key] = {name: trim_schema(s, output) for name, s in value.items()}
+        else:
+            trimmed[key] = value if key in ("default", "const", "enum") else trim_schema(value, output)
+    return trimmed
+
+
+class Server(MCPServer):
+    async def list_tools(self) -> list[MCPTool]:
+        return [t.model_copy(update={"input_schema": trim_schema(t.input_schema, False),
+                                     "output_schema": trim_schema(t.output_schema, True)})
+                for t in await super().list_tools()]
+
+
+mcp = Server("irsmith", version=version("irsmith"), instructions=INSTRUCTIONS, lifespan=lifespan)
 
 
 @mcp.tool()
@@ -122,11 +150,13 @@ async def diff_passes(
     toolchain: str | None = None,
     function: Annotated[str | None, Field(description="LLVM only: only show passes run on this function.")] = None,
     extra_args: list[str] | None = None,
-    max_tokens: Annotated[int, Field(ge=200, le=20000)] = 2000,
+    max_tokens: Annotated[int, Field(ge=200, le=20000, description="Size limit for the whole result.")] = 2000,
     context: Annotated[int, Field(ge=0, le=20)] = 2,
+    timeout_s: Annotated[float, Field(gt=0, le=3600)] = 120,
 ) -> DiffPassesOutput:
     """Run a pipeline and show, pass by pass, which passes changed the IR, as unified diff hunks."""
-    return await diff_passes_impl(_current(), input, pipeline, tool, toolchain, function, extra_args or [], max_tokens, context)
+    return await diff_passes_impl(_current(), input, pipeline, tool, toolchain, function, extra_args or [], max_tokens,
+                                  context, timeout_s)
 
 
 @mcp.tool()
@@ -255,7 +285,11 @@ async def job_cancel(job_id: str) -> JobStatus:
     return await _jobs().cancel(job_id)
 
 
-def main() -> None:
+def serve() -> None:
+    """Serve MCP over stdin and stdout until the client closes them."""
+    if sys.stdin.isatty():
+        print("irsmith: serving MCP on stdin and stdout. MCP clients start it this way. "
+              "Run irsmith --help for the commands.", file=sys.stderr)
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
         mcp.run("stdio")

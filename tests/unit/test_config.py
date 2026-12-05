@@ -9,13 +9,21 @@ from ..conftest import CIRCT_BUILD, LLVM_BUILD, has_tool
 def test_config_file_and_env(tmp_path, fake_bin):
     (tmp_path / "sub").mkdir()
     (tmp_path / ".irsmith.toml").write_text(
-        f'[limits]\ntimeout_s = 30\n\n[toolchains.mine]\nbin = "{fake_bin}"\nkind = "circt"\n\n[env]\nFOO = "1"\n'
+        f'allow_plugins = true\n\n[limits]\ntimeout_s = 30\n\n[toolchains.mine]\nbin = "{fake_bin}"\nkind = "circt"\n\n[env]\nFOO = "1"\n'
     )
     config = load_config(tmp_path / "sub", {"HOME": str(tmp_path), "PATH": "", "IRSMITH_STATE_DIR": str(tmp_path / "s")})
     assert config.source == tmp_path / ".irsmith.toml"
-    assert config.limits.timeout_s == 30 and config.env == {"FOO": "1"}
+    assert config.limits.timeout_s == 30 and config.env == {"FOO": "1"} and config.allow_plugins
     assert config.toolchains[0].name == "mine" and config.toolchains[0].kind == "circt"
     assert config.state_dir == tmp_path / "s"
+
+
+def test_toolchain_tools_table_adds_tool_names(tmp_path, fake_bin):
+    (fake_bin / "my-opt").symlink_to(fake_bin / "opt")
+    (tmp_path / ".irsmith.toml").write_text(f'[toolchains.mine]\nbin = "{fake_bin}"\n\n[toolchains.mine.tools]\n'
+                                            'my-opt = true\n')
+    config = load_config(tmp_path, {"HOME": str(tmp_path), "PATH": ""})
+    assert config.resolve("my-opt") == (config.toolchains[0], fake_bin / "my-opt")
 
 
 def test_resolve_prefers_toolchain_by_extension(tmp_path, fake_bin):
@@ -29,6 +37,22 @@ def test_resolve_prefers_toolchain_by_extension(tmp_path, fake_bin):
     with pytest.raises(IrsmithError) as e:
         config.resolve("llc")
     assert e.value.info.code == "tool_not_found"
+
+
+@pytest.mark.anyio
+async def test_warns_when_a_build_dir_has_no_tools(tmp_path, fake_bin):
+    (tmp_path / ".irsmith.toml").write_text(f'[toolchains.empty]\nbin = "{tmp_path}"\n')
+    config = load_config(tmp_path, {"HOME": str(tmp_path), "PATH": "", "IRSMITH_CIRCT_BUILD": str(tmp_path / "circt")})
+    assert config.warnings == [f"IRSMITH_CIRCT_BUILD: no tools in {tmp_path / 'circt' / 'bin'}. Set it to the build "
+                               "dir that contains bin/circt-opt", f"toolchain empty: no tools in {tmp_path}"]
+    assert config.warnings == (await doctor(config, 0, 0)).warnings[:2]
+
+
+@pytest.mark.anyio
+async def test_doctor_says_when_no_toolchain_can_bisect(tmp_path, fake_bin):
+    config = load_config(tmp_path, {"HOME": str(tmp_path), "PATH": ""})
+    config.toolchains = [make_toolchain("a", bin_dir=fake_bin, kind="llvm")]
+    assert any(w.startswith("no toolchain can bisect") for w in (await doctor(config, 0, 0)).warnings)
 
 
 @pytest.mark.anyio
