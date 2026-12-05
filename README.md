@@ -1,6 +1,6 @@
 # irsmith
 
-irsmith is an MCP server that lets coding agents debug LLVM, MLIR and CIRCT tools using your own local builds. It runs a compiler command and reads the crash signature, shrinks a crashing input to a small reproducer, and shows which pass changed the IR and how. It checks with Alive2 that a transformation is correct, and can also start from the report that clang prints when it crashes.
+irsmith is an MCP server that lets coding agents debug LLVM and CIRCT tools using your own local builds. It runs a compiler command and reads the crash signature, shrinks a crashing input to a small reproducer, and shows which pass changed the IR and how. It checks with Alive2 that a transformation is correct, and can also start from the report that clang prints when it crashes.
 
 <!-- mcp-name: io.github.ambujone/irsmith -->
 
@@ -8,7 +8,7 @@ Status: early (0.4.0). Used with real LLVM builds on macOS (Apple silicon). CI r
 
 ## Demo
 
-<img src="https://raw.githubusercontent.com/ambujone/irsmith/main/demo/irsmith-demo.svg" width="860" alt="Terminal recording of demo/run_demo.py on llvm/llvm-project#248279, played 4x faster: run finds the InstCombine assertion, reduce shrinks the input from 154 to 53 lines in 40.0 s, diff_passes shows InferAlignmentPass as the last pass that finished and find_duplicates ranks #173177 at 0.91 and #248279 at 0.87">
+<img src="https://raw.githubusercontent.com/ambujone/irsmith/main/demo/irsmith-demo.svg" width="860" alt="Animated rendering of the session transcript of demo/run_demo.py on llvm/llvm-project#248279, each step at its real time sped up 4x: run finds the InstCombine assertion, reduce shrinks the input from 154 to 53 lines in 40.0 s, diff_passes shows InferAlignmentPass as the last pass that finished and find_duplicates ranks #173177 at 0.91 and #248279 at 0.87">
 
 [demo/pr248279.ll](https://github.com/ambujone/irsmith/blob/main/demo/pr248279.ll) is the C test from [llvm/llvm-project#248279](https://github.com/llvm/llvm-project/issues/248279), an InstCombine crash that a maintainer confirmed, as clang -O2 hands it to the optimizer. [#248330](https://github.com/llvm/llvm-project/pull/248330) fixed it on 2026-12-05, so the run below needs an LLVM build from before then. [demo/run_demo.py](https://github.com/ambujone/irsmith/blob/main/demo/run_demo.py) drives irsmith over MCP stdio the way an agent would. A summary of one run, against an LLVM build with assertions from 2026-12-03, on an M4 Mac with other jobs running:
 
@@ -58,7 +58,7 @@ Any MCP client that can launch a stdio server works the same way: the command is
 | `job_status`, `job_cancel` | Follow or stop a `reduce` or `bisect` job. Calls wait at most 55 seconds, because many clients drop longer calls. |
 | `read_artifact` | Reads part of a stored output (stderr, IR dumps, the reduced file) by handle, with offset, limit and grep. |
 
-Commands are argv arrays, never shell strings. The first element must be a tool found in a configured toolchain, such as `opt` or `circt-opt`. Use `{input}`, `{out}` and `{tmp}` as placeholders.
+Commands are argv arrays, never shell strings. The first element must be a tool found in a configured toolchain, such as `opt` or `circt-opt`, unless `allow_any_executable` is set. Use `{input}`, `{out}` and `{tmp}` as placeholders.
 
 ## When clang crashes
 
@@ -102,6 +102,7 @@ Environment variables: `IRSMITH_LLVM_BUILD`, `IRSMITH_CIRCT_BUILD`, `IRSMITH_STA
 The config file is `$IRSMITH_CONFIG`, else `.irsmith.toml` in the working directory or a parent, else `~/.config/irsmith/config.toml`:
 
 ```toml
+allow_any_executable = false  # true also runs commands whose first element is any program on PATH
 allow_plugins = false  # true allows -load and the other plugin flags, see Safety
 
 [limits]
@@ -112,6 +113,9 @@ max_heavy_jobs = 2
 
 [toolchains.llvm]
 build_dir = "/path/to/llvm-project/build"
+
+[toolchains.llvm.tools]
+my-opt = true  # also find bin/my-opt, beyond the LLVM and CIRCT tools irsmith knows
 
 [toolchains.circt]
 build_dir = "/path/to/circt/build"

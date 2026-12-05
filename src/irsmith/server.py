@@ -31,7 +31,7 @@ from .store import Store
 from .triage.search import find_duplicates as find_duplicates_impl
 
 INSTRUCTIONS = """\
-Tools for debugging compilers built on LLVM, MLIR and CIRCT, run against the user's local builds.
+Tools for debugging LLVM and CIRCT tools, run against the user's local builds.
 Start with doctor to see which toolchains and tools are available. Use run to reproduce a crash and get its
 signature, reduce to shrink a crashing input to a small reproducer, and diff_passes to see which pass changed
 the IR and how. prove checks with Alive2 that a transformation is correct and returns a counterexample when it

@@ -102,7 +102,7 @@ def _scan(bin_dir: Path, names: list[str]) -> dict[str, Path]:
 
 def make_toolchain(name: str, *, build_dir: Path | None = None, bin_dir: Path | None = None,
                    kind: ToolchainKind | None = None, github_repo: str | None = None,
-                   tool_map: dict[str, str] | None = None) -> Toolchain:
+                   tool_map: dict[str, object] | None = None) -> Toolchain:
     bin_dir = bin_dir or (build_dir / "bin" if build_dir else None)
     assert bin_dir is not None
     cache = read_cmake_cache(build_dir) if build_dir else {}

@@ -298,8 +298,8 @@ lines_out = re.search(r"-> (\d+) lines", transcript[after + 1]).group(1)
 title = "irsmith over MCP: an InstCombine crash from llvm/llvm-project#248279"
 caption = f"Real run from demo/README.md, played {SPEED}x faster"
 label = (
-    f"Terminal recording of irsmith debugging llvm/llvm-project#248279 over MCP: run finds an InstCombine "
-    f"assertion, reduce shrinks the input from {lines_in} to {lines_out} lines in {steps[2]} s, diff_passes "
+    f"Animated rendering of the session transcript of irsmith debugging llvm/llvm-project#248279 over MCP: run "
+    f"finds an InstCombine assertion, reduce shrinks the input from {lines_in} to {lines_out} lines in {steps[2]} s, diff_passes "
     f"shows the passes before the crash and find_duplicates ranks matching GitHub issues"
 )
 

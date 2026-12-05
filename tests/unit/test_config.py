@@ -18,6 +18,14 @@ def test_config_file_and_env(tmp_path, fake_bin):
     assert config.state_dir == tmp_path / "s"
 
 
+def test_toolchain_tools_table_adds_tool_names(tmp_path, fake_bin):
+    (fake_bin / "my-opt").symlink_to(fake_bin / "opt")
+    (tmp_path / ".irsmith.toml").write_text(f'[toolchains.mine]\nbin = "{fake_bin}"\n\n[toolchains.mine.tools]\n'
+                                            'my-opt = true\n')
+    config = load_config(tmp_path, {"HOME": str(tmp_path), "PATH": ""})
+    assert config.resolve("my-opt") == (config.toolchains[0], fake_bin / "my-opt")
+
+
 def test_resolve_prefers_toolchain_by_extension(tmp_path, fake_bin):
     config = load_config(tmp_path, {"HOME": str(tmp_path), "PATH": ""})
     llvm = make_toolchain("a", bin_dir=fake_bin, kind="llvm")
