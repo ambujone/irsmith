@@ -199,7 +199,8 @@ async def run(
         async def copy(stream: ByteReceiveStream | None, path: Path) -> None:
             nonlocal truncated
             assert stream is not None
-            truncated |= await _copy(stream, path, limits.output_cap)
+            if await _copy(stream, path, limits.output_cap):
+                truncated = True
 
         async with anyio.create_task_group() as outer:
             outer.start_soon(tree.watch_memory)

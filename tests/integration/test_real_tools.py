@@ -42,13 +42,13 @@ async def test_run_real_opt_crash(real_app):
 @pytest.mark.llvm
 async def test_diff_passes_real_opt(real_app):
     out = await diff_passes(real_app, str(FIXTURES / "two_functions.ll"), "instcombine,simplifycfg", "opt", None,
-                            None, [], 2000, 2)
+                            None, [], 2000, 2, 120)
     assert (out.passes_run, out.passes_changed) == (4, 2)
     assert [(c.pass_name, c.scope) for c in out.changes] == [("InstCombinePass", "f"), ("InstCombinePass", "g")]
     assert "+  %b = shl i32 %x, 1" in out.changes[0].hunk
     assert len(out.model_dump_json()) < 2000 * 4
 
-    only_g = await diff_passes(real_app, str(FIXTURES / "two_functions.ll"), "instcombine", "opt", None, "g", [], 2000, 2)
+    only_g = await diff_passes(real_app, str(FIXTURES / "two_functions.ll"), "instcombine", "opt", None, "g", [], 2000, 2, 120)
     assert [c.scope for c in only_g.changes] == ["g"]
 
 
@@ -56,7 +56,7 @@ async def test_diff_passes_real_opt(real_app):
 @pytest.mark.llvm
 async def test_diff_passes_real_opt_crash(real_app):
     out = await diff_passes(real_app, str(FIXTURES / "two_functions.ll"), "instcombine,trigger-crash-function", "opt",
-                            None, None, [], 2000, 2)
+                            None, None, [], 2000, 2, 120)
     assert [(c.pass_name, c.scope) for c in out.changes] == [("InstCombinePass", "f")]
     assert "Stack dump" not in out.changes[0].hunk
     assert out.crash and (out.crash.kind, out.crash.pass_name, out.crash.function) == ("signal", "trigger-crash-function", "f")
@@ -68,7 +68,7 @@ async def test_diff_passes_real_circt_opt(real_app, tmp_path):
     source = tmp_path / "m.mlir"
     source.write_text("func.func @f(%a: i32) -> i32 {\n  %c0 = arith.constant 0 : i32\n"
                       "  %b = arith.addi %a, %c0 : i32\n  return %b : i32\n}\n")
-    out = await diff_passes(real_app, str(source), "canonicalize,cse", "circt-opt", None, None, [], 2000, 2)
+    out = await diff_passes(real_app, str(source), "canonicalize,cse", "circt-opt", None, None, [], 2000, 2, 120)
     assert out.passes_run is None
     assert [c.pass_name for c in out.changes] == ["canonicalize"]
     assert "arith.addi" in out.changes[0].hunk and out.changes[0].removed >= 2

@@ -115,6 +115,9 @@ def main(args: list[str]) -> None:
             sys.stderr.write(f.read())
         if "@trigger" in text and "MARK" in text:
             crash(text, sys.stderr)
+        if "HANG" in text:
+            sys.stderr.flush()
+            time.sleep(300)
         return
     err = sys.stderr
     if "HANG" in text:
