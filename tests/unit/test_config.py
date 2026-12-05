@@ -9,11 +9,11 @@ from ..conftest import CIRCT_BUILD, LLVM_BUILD, has_tool
 def test_config_file_and_env(tmp_path, fake_bin):
     (tmp_path / "sub").mkdir()
     (tmp_path / ".irsmith.toml").write_text(
-        f'[limits]\ntimeout_s = 30\n\n[toolchains.mine]\nbin = "{fake_bin}"\nkind = "circt"\n\n[env]\nFOO = "1"\n'
+        f'allow_plugins = true\n\n[limits]\ntimeout_s = 30\n\n[toolchains.mine]\nbin = "{fake_bin}"\nkind = "circt"\n\n[env]\nFOO = "1"\n'
     )
     config = load_config(tmp_path / "sub", {"HOME": str(tmp_path), "PATH": "", "IRSMITH_STATE_DIR": str(tmp_path / "s")})
     assert config.source == tmp_path / ".irsmith.toml"
-    assert config.limits.timeout_s == 30 and config.env == {"FOO": "1"}
+    assert config.limits.timeout_s == 30 and config.env == {"FOO": "1"} and config.allow_plugins
     assert config.toolchains[0].name == "mine" and config.toolchains[0].kind == "circt"
     assert config.state_dir == tmp_path / "s"
 

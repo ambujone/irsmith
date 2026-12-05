@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from ..app import App, existing_file, substitute
+from ..app import App, existing_file, refuse_plugins, substitute
 from ..config import INSTALL_HINTS, Toolchain
 from ..errors import IrsmithError
 from ..jobs import Job
@@ -95,6 +95,7 @@ async def inspect(app: App, script: str | None, source: str | None, stderr: str 
         raise IrsmithError("invalid_argument", "pass one of script or stderr")
     script_path = existing_file(script) if script else existing_file(str(script_from_stderr(stderr or "")))
     crash = read_script(script_path, existing_file(source) if source else None)
+    refuse_plugins(app.config, crash.args)
     chain, exe = resolve_clang(app, crash.clang, toolchain)
     job = app.store.new_job("run")
     try:

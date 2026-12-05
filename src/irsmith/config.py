@@ -58,6 +58,7 @@ class Config:
     gh: Path | None = None
     env: dict[str, str] = field(default_factory=dict)
     allow_any_executable: bool = False
+    allow_plugins: bool = False
     source: Path | None = None
     warnings: list[str] = field(default_factory=list)
 
@@ -191,6 +192,7 @@ def load_config(cwd: Path | None = None, environ: dict[str, str] | None = None) 
         gh=Path(gh).expanduser() if gh else None,
         env=data.get("env", {}),
         allow_any_executable=data.get("allow_any_executable", False),
+        allow_plugins=data.get("allow_plugins", False),
         source=source,
         warnings=warnings,
     )

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import anyio
 
-from ..app import App, child_env, existing_file
+from ..app import App, child_env, existing_file, refuse_plugins
 from ..config import INSTALL_HINTS, Toolchain
 from ..jobs import Job
 from ..models import FileSize, OracleRequest, ReduceResult, Signature, Verification
@@ -87,6 +87,7 @@ async def reduce(app: App, job: Job, input: str, command: list[str], oracle: Ora
     if not template or not any("{input}" in arg for arg in template):
         raise IrsmithError("invalid_argument", "the command must contain {input} where the candidate file goes")
     chain, exe = app.config.resolve(template[0], None, path)
+    refuse_plugins(app.config, [*command[1:], *template[1:]])
     name, reducer_exe = _pick_reducer(app, path, reducer, chain)
     argv = [str(exe), *template[1:]]
     if oracle.kind == "alive2":

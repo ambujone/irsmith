@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import anyio
 
-from ..app import App, existing_file
+from ..app import App, existing_file, refuse_plugins
 from ..models import DiffPassesOutput, Signature
 from ..errors import IrsmithError
 from ..signature.parse import crash_output_start, parse_crash
@@ -22,6 +22,7 @@ async def diff_passes(app: App, input: str, pipeline: str, tool: str, toolchain:
                       extra_args: list[str], max_tokens: int, context: int, timeout_s: float) -> DiffPassesOutput:
     path = existing_file(input)
     chain, exe = app.config.resolve(tool, toolchain, path)
+    refuse_plugins(app.config, extra_args)
     is_mlir = tool in _MLIR_TOOLS or (chain is not None and tool.endswith("-opt") and tool != "opt")
     job = app.store.new_job("diff")
     notes: list[str] = []

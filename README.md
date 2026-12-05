@@ -102,6 +102,8 @@ Environment variables: `IRSMITH_LLVM_BUILD`, `IRSMITH_CIRCT_BUILD`, `IRSMITH_STA
 The config file is `$IRSMITH_CONFIG`, else `.irsmith.toml` in the working directory or a parent, else `~/.config/irsmith/config.toml`:
 
 ```toml
+allow_plugins = false  # true allows -load and the other plugin flags, see Safety
+
 [limits]
 timeout_s = 120
 memory_mb = 8192
@@ -120,6 +122,9 @@ build_dir = "/path/to/circt/build"
 
 ## Safety
 
+irsmith is not a sandbox. The compilers it runs, the inputs they read and the arguments an agent passes all run with your user's permissions, so they can read, write and run anything you can. Only use inputs and commands that you would run yourself. What irsmith does limit:
+
+- Flags that make a tool load a plugin and run its code are refused: `-load`, `-load-pass-plugin`, `-load-dialect-plugin`, `-fpass-plugin` and `-fplugin`, also after `-Xclang` or in a clang crash script. Set `allow_plugins = true` in the config file to allow them. This does not stop every way to run other code, such as a response file or llvm-reduce's `--test`.
 - Every child runs in its own process group. Timeouts, cancellation and server shutdown kill the whole tree, including children that called `setsid`.
 - Memory is limited by sampling the tree's RSS once a second, because macOS ignores memory rlimits.
 - Children get an allowlisted environment (`PATH`, `HOME`, `LANG`, `CCACHE_*` and your `[env]` table). Tokens in the server's environment are not passed on.

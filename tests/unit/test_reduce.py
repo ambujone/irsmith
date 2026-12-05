@@ -66,6 +66,16 @@ async def test_unsupported_inputs(app, tmp_path):
     assert alive.error.code == "optional_tool_missing"
 
 
+async def test_plugin_flags_are_refused(app, tmp_path):
+    source = tmp_path / "big.ll"
+    crashing_input(source)
+    status = await start_reduce(app, source, ["opt", "-load-pass-plugin=p.so", "{input}"])
+    assert status.state == "failed" and status.error.code == "invalid_argument" and "plugin" in status.error.message
+    custom = OracleRequest(kind="custom", custom_command=["opt", "-load", "p.so", "{input}"])
+    status = await start_reduce(app, source, ["opt", "{input}"], custom)
+    assert status.state == "failed" and "plugin" in status.error.message
+
+
 async def test_wait_returns_running_then_cancel_stops_job(app, tmp_path):
     source = tmp_path / "big.ll"
     crashing_input(source)

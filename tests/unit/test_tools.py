@@ -53,6 +53,31 @@ async def test_run_rejects_unknown_tool_and_missing_input(app, tmp_path):
     assert e.value.info.code == "invalid_argument"
 
 
+@pytest.mark.parametrize("flags", [["-load", "p.so"], ["--load=p.so"], ["-load-pass-plugin=p.so"],
+                                   ["--load-dialect-plugin", "p.so"], ["-fpass-plugin=p.so"], ["-Xclang", "-load"],
+                                   ["-cc1", "-load", "p.so"], ["-fplugin=p.so"]])
+@pytest.mark.anyio
+async def test_plugin_flags_are_refused(app, tmp_path, flags):
+    source = tmp_path / "ok.ll"
+    source.write_text("define void @f() {\n  ret void\n}\n")
+    with pytest.raises(IrsmithError) as e:
+        await run_command(app, ["opt", *flags, "{input}"], str(source), None, 20)
+    assert e.value.info.code == "invalid_argument" and "load a plugin" in e.value.info.message
+    assert e.value.info.hint and "allow_plugins = true" in e.value.info.hint
+    with pytest.raises(IrsmithError, match="load a plugin"):
+        await diff_passes(app, str(source), "instcombine", "opt", None, None, flags, 2000, 2, 20)
+    assert not list(app.store.jobs.iterdir())
+
+
+@pytest.mark.anyio
+async def test_plugin_flags_run_when_allowed(app, tmp_path):
+    source = tmp_path / "ok.ll"
+    source.write_text("define void @f() {\n  ret void\n}\n")
+    app.config.allow_plugins = True
+    out = await run_command(app, ["opt", "-load-pass-plugin=p.so", "-fplugin-arg-x-y", "{input}"], str(source), None, 20)
+    assert out.exit_code == 0
+
+
 @pytest.mark.anyio
 async def test_diff_passes_with_fake_opt(app, tmp_path):
     app.config.env["FAKE_PRINT_CHANGED"] = str(FIXTURES / "print_changed.txt")
