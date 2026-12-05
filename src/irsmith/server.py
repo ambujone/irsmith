@@ -60,6 +60,8 @@ def _jobs() -> JobManager:
 async def lifespan(_: MCPServer) -> AsyncIterator[None]:
     global _app
     config = config_module.load_config()
+    for warning in config.warnings:
+        print(f"irsmith: {warning}", file=sys.stderr)
     store = Store(config.state_dir)
     procs = config.state_dir / "procs"
     await reap_orphans(procs)
@@ -255,7 +257,11 @@ async def job_cancel(job_id: str) -> JobStatus:
     return await _jobs().cancel(job_id)
 
 
-def main() -> None:
+def serve() -> None:
+    """Serve MCP over stdin and stdout until the client closes them."""
+    if sys.stdin.isatty():
+        print("irsmith: serving MCP on stdin and stdout. MCP clients start it this way. "
+              "Run irsmith --help for the commands.", file=sys.stderr)
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
         mcp.run("stdio")

@@ -32,6 +32,22 @@ def test_resolve_prefers_toolchain_by_extension(tmp_path, fake_bin):
 
 
 @pytest.mark.anyio
+async def test_warns_when_a_build_dir_has_no_tools(tmp_path, fake_bin):
+    (tmp_path / ".irsmith.toml").write_text(f'[toolchains.empty]\nbin = "{tmp_path}"\n')
+    config = load_config(tmp_path, {"HOME": str(tmp_path), "PATH": "", "IRSMITH_CIRCT_BUILD": str(tmp_path / "circt")})
+    assert config.warnings == [f"IRSMITH_CIRCT_BUILD: no tools in {tmp_path / 'circt' / 'bin'}. Set it to the build "
+                               "dir that contains bin/circt-opt", f"toolchain empty: no tools in {tmp_path}"]
+    assert config.warnings == (await doctor(config, 0, 0)).warnings[:2]
+
+
+@pytest.mark.anyio
+async def test_doctor_says_when_no_toolchain_can_bisect(tmp_path, fake_bin):
+    config = load_config(tmp_path, {"HOME": str(tmp_path), "PATH": ""})
+    config.toolchains = [make_toolchain("a", bin_dir=fake_bin, kind="llvm")]
+    assert any(w.startswith("no toolchain can bisect") for w in (await doctor(config, 0, 0)).warnings)
+
+
+@pytest.mark.anyio
 async def test_doctor_warns_when_frames_cannot_be_symbolized(tmp_path, fake_bin, monkeypatch):
     monkeypatch.setenv("PATH", "")
     config = load_config(tmp_path, {"HOME": str(tmp_path), "PATH": ""})

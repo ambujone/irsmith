@@ -59,6 +59,7 @@ class Config:
     env: dict[str, str] = field(default_factory=dict)
     allow_any_executable: bool = False
     source: Path | None = None
+    warnings: list[str] = field(default_factory=list)
 
     def resolve(self, tool: str, toolchain: str | None = None, input_path: Path | None = None) -> tuple[Toolchain | None, Path]:
         """Find `tool` in a toolchain. Explicit `toolchain` wins, then the input's extension, then config order."""
@@ -155,17 +156,26 @@ def load_config(cwd: Path | None = None, environ: dict[str, str] | None = None) 
     tools = data.get("tools", {})
 
     toolchains = []
+    warnings = []
     for name, build in (("llvm", environ.get("IRSMITH_LLVM_BUILD")), ("circt", environ.get("IRSMITH_CIRCT_BUILD"))):
         if build:
-            toolchains.append(make_toolchain(name, build_dir=Path(build).expanduser(), kind=name,  # type: ignore[arg-type]
-                                             github_repo=_GITHUB_REPOS[name]))
+            chain = make_toolchain(name, build_dir=Path(build).expanduser(), kind=name,  # type: ignore[arg-type]
+                                   github_repo=_GITHUB_REPOS[name])
+            if not chain.tools:
+                main_tool = "opt" if name == "llvm" else "circt-opt"
+                warnings.append(f"IRSMITH_{name.upper()}_BUILD: no tools in {chain.bin}. Set it to the build dir "
+                                f"that contains bin/{main_tool}")
+            toolchains.append(chain)
     for name, table in data.get("toolchains", {}).items():
         if any(t.name == name for t in toolchains):
             continue
         build_dir = Path(table["build_dir"]).expanduser() if "build_dir" in table else None
         bin_dir = Path(table["bin"]).expanduser() if "bin" in table else None
-        toolchains.append(make_toolchain(name, build_dir=build_dir, bin_dir=bin_dir, kind=table.get("kind"),
-                                         github_repo=table.get("github_repo"), tool_map=table.get("tools")))
+        chain = make_toolchain(name, build_dir=build_dir, bin_dir=bin_dir, kind=table.get("kind"),
+                               github_repo=table.get("github_repo"), tool_map=table.get("tools"))
+        if not chain.tools:
+            warnings.append(f"toolchain {name}: no tools in {chain.bin}")
+        toolchains.append(chain)
     toolchains += _fallback_toolchains()
 
     alive_tv = environ.get("IRSMITH_ALIVE_TV") or tools.get("alive_tv") or shutil.which("alive-tv")
@@ -182,6 +192,7 @@ def load_config(cwd: Path | None = None, environ: dict[str, str] | None = None) 
         env=data.get("env", {}),
         allow_any_executable=data.get("allow_any_executable", False),
         source=source,
+        warnings=warnings,
     )
 
 
@@ -218,9 +229,12 @@ async def doctor(config: Config, state_bytes: int, state_jobs: int) -> DoctorOut
         "cvise": shutil.which("cvise"),
         "gh": config.gh,
     }
-    warnings = []
-    if not infos:
+    warnings = list(config.warnings)
+    if not any(info.tools for info in infos):
         warnings.append("no toolchain found: set IRSMITH_LLVM_BUILD or add [toolchains.<name>] to the config")
+    elif not any(info.git_rev and info.generator == "Ninja" for info in infos):
+        warnings.append("no toolchain can bisect: it needs a Ninja build dir in a git checkout, set as "
+                        "IRSMITH_LLVM_BUILD or build_dir")
     for info in infos:
         if info.assertions is False:
             warnings.append(f"{info.name}: assertions are off, so most assertion crashes will not show up")

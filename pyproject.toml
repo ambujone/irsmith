@@ -37,7 +37,7 @@ Issues = "https://github.com/ambujone/irsmith/issues"
 Source = "https://github.com/ambujone/irsmith"
 
 [project.scripts]
-irsmith = "irsmith.server:main"
+irsmith = "irsmith.cli:main"
 
 [build-system]
 requires = ["hatchling"]
