@@ -10,7 +10,7 @@ Status: early (0.4.0). Used with real LLVM builds on macOS (Apple silicon). CI r
 
 <img src="https://raw.githubusercontent.com/ambujone/irsmith/main/demo/irsmith-demo.svg" width="860" alt="Terminal recording of demo/run_demo.py on llvm/llvm-project#248279, played 4x faster: run finds the InstCombine assertion, reduce shrinks the input from 154 to 53 lines in 40.0 s, diff_passes shows InferAlignmentPass as the last pass that finished and find_duplicates ranks #173177 at 0.91 and #248279 at 0.87">
 
-[demo/pr248279.ll](https://github.com/ambujone/irsmith/blob/main/demo/pr248279.ll) is the C test from [llvm/llvm-project#248279](https://github.com/llvm/llvm-project/issues/248279), an open InstCombine crash that a maintainer confirmed, as clang -O2 hands it to the optimizer. [demo/run_demo.py](https://github.com/ambujone/irsmith/blob/main/demo/run_demo.py) drives irsmith over MCP stdio the way an agent would. A summary of one run, against an LLVM build with assertions from 2026-12-03, on an M4 Mac with other jobs running:
+[demo/pr248279.ll](https://github.com/ambujone/irsmith/blob/main/demo/pr248279.ll) is the C test from [llvm/llvm-project#248279](https://github.com/llvm/llvm-project/issues/248279), an InstCombine crash that a maintainer confirmed, as clang -O2 hands it to the optimizer. [#248330](https://github.com/llvm/llvm-project/pull/248330) fixed it on 2026-12-05, so the run below needs an LLVM build from before then. [demo/run_demo.py](https://github.com/ambujone/irsmith/blob/main/demo/run_demo.py) drives irsmith over MCP stdio the way an agent would. A summary of one run, against an LLVM build with assertions from 2026-12-03, on an M4 Mac with other jobs running:
 
 ```
 run               0.1s  opt -passes=default<O2> -disable-output pr248279.ll

@@ -4,7 +4,7 @@
 
 ## The input
 
-`pr248279.ll` comes from [llvm/llvm-project#248279](https://github.com/llvm/llvm-project/issues/248279), an open issue that a maintainer labeled confirmed: at `-O2`, InstCombine hits the assertion `replaceAllUses of value with new value of different type!`. The file is the issue's C test as clang -O2 hands it to the optimizer:
+`pr248279.ll` comes from [llvm/llvm-project#248279](https://github.com/llvm/llvm-project/issues/248279), an issue that a maintainer labeled confirmed and that [#248330](https://github.com/llvm/llvm-project/pull/248330) fixed on 2026-12-05, after this run: at `-O2`, InstCombine hits the assertion `replaceAllUses of value with new value of different type!`. The file is the issue's C test as clang -O2 hands it to the optimizer:
 
 ```sh
 clang -O2 -Xclang -disable-llvm-passes -target x86_64-unknown-linux-gnu -S -emit-llvm 248279.c
