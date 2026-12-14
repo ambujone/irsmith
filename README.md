@@ -1,6 +1,6 @@
 # irsmith
 
-irsmith is an MCP server that lets coding agents debug LLVM and CIRCT tools using your own local builds. It runs a compiler command and reads the crash signature, shrinks a crashing input to a small reproducer, and shows which pass changed the IR and how. It checks with Alive2 that a transformation is correct, and can also start from the report that clang prints when it crashes.
+irsmith is an MCP server that lets coding agents debug LLVM and CIRCT tools using your own local builds. It runs a compiler command and reads the crash signature. It shrinks a crashing input to a small reproducer and shows which pass changed the IR and how. It checks with Alive2 that a transformation is correct and can also start from the report that clang prints when it crashes.
 
 <!-- mcp-name: io.github.ambujone/irsmith -->
 
@@ -8,9 +8,9 @@ Status: early (0.5.0). Used with real LLVM builds on macOS (Apple silicon). CI r
 
 ## Demo
 
-<img src="https://raw.githubusercontent.com/ambujone/irsmith/main/demo/irsmith-demo.svg" width="860" alt="Animated rendering of the session transcript of demo/run_demo.py on llvm/llvm-project#248279, each step at its real time sped up 4x: run finds the InstCombine assertion, reduce shrinks the input from 154 to 53 lines in 40.0 s, diff_passes shows InferAlignmentPass as the last pass that finished and find_duplicates ranks #173177 at 0.91 and #248279 at 0.87">
+<img src="https://raw.githubusercontent.com/ambujone/irsmith/main/demo/irsmith-demo.svg" width="860" alt="Animated rendering of the session transcript of demo/run_demo.py on llvm/llvm-project#248279 with each step at its real time sped up 4x: run finds the InstCombine assertion, reduce shrinks the input from 154 to 53 lines in 40.0 s, diff_passes shows InferAlignmentPass as the last pass that finished and find_duplicates ranks #173177 at 0.91 and #248279 at 0.87">
 
-[demo/pr248279.ll](https://github.com/ambujone/irsmith/blob/main/demo/pr248279.ll) is the C test from [llvm/llvm-project#248279](https://github.com/llvm/llvm-project/issues/248279), an InstCombine crash that a maintainer confirmed, as clang -O2 hands it to the optimizer. [#248330](https://github.com/llvm/llvm-project/pull/248330) fixed it on 2026-12-05, so the run below needs an LLVM build from before then. [demo/run_demo.py](https://github.com/ambujone/irsmith/blob/main/demo/run_demo.py) drives irsmith over MCP stdio the way an agent would. A summary of one run, against an LLVM build with assertions from 2026-12-03, on an M4 Mac with other jobs running:
+[demo/pr248279.ll](https://github.com/ambujone/irsmith/blob/main/demo/pr248279.ll) is the C test from [llvm/llvm-project#248279](https://github.com/llvm/llvm-project/issues/248279) (an InstCombine crash that a maintainer confirmed) as clang -O2 hands it to the optimizer. [#248330](https://github.com/llvm/llvm-project/pull/248330) fixed it on 2026-12-05, so the run below needs an LLVM build from before then. [demo/run_demo.py](https://github.com/ambujone/irsmith/blob/main/demo/run_demo.py) drives irsmith over MCP stdio the way an agent would. A summary of one run against an LLVM build with assertions from 2026-12-03 on an M4 Mac with other jobs running:
 
 ```
 run               0.1s  opt -passes=default<O2> -disable-output pr248279.ll
@@ -24,7 +24,7 @@ find_duplicates   7.3s  #173177 0.91 closed  [InstCombine] Assertion `New->getTy
 
 Plain llvm-reduce with a grep test reached the same 53 lines in 16.7 s on that machine. The extra time is a Python check per candidate that the crash signature has not changed.
 
-The full transcript, with the reduced file, is in [demo/README.md](https://github.com/ambujone/irsmith/blob/main/demo/README.md).
+The full transcript and the reduced file are in [demo/README.md](https://github.com/ambujone/irsmith/blob/main/demo/README.md).
 
 ## Quickstart
 
@@ -32,7 +32,7 @@ The full transcript, with the reduced file, is in [demo/README.md](https://githu
 claude mcp add irsmith -e IRSMITH_LLVM_BUILD=/path/to/llvm-project/build -- uvx irsmith
 ```
 
-This needs [uv](https://docs.astral.sh/uv/getting-started/installation/). Ask the agent to call `doctor` first. It lists the toolchains and tools it found. In a terminal, `IRSMITH_LLVM_BUILD=/path/to/llvm-project/build uvx irsmith doctor` prints the same report. For Claude Desktop, Cursor, VS Code, Codex CLI and Windsurf, see [docs/clients.md](https://github.com/ambujone/irsmith/blob/main/docs/clients.md). Without an LLVM build, irsmith uses Homebrew LLVM, with some limits that the same page lists.
+This needs [uv](https://docs.astral.sh/uv/getting-started/installation/). Ask the agent to call `doctor` first. It lists the toolchains and tools it found. `IRSMITH_LLVM_BUILD=/path/to/llvm-project/build uvx irsmith doctor` prints the same report in a terminal. See [docs/clients.md](https://github.com/ambujone/irsmith/blob/main/docs/clients.md) for Claude Desktop, Cursor, VS Code, Codex CLI and Windsurf. Without an LLVM build irsmith uses Homebrew LLVM with some limits that the same page lists.
 
 To run from source instead:
 
@@ -58,24 +58,24 @@ Any MCP client that can launch a stdio server works the same way: the command is
 | `job_status`, `job_cancel` | Follow or stop a `reduce` or `bisect` job. Calls wait at most 55 seconds, because many clients drop longer calls. |
 | `read_artifact` | Reads part of a stored output (stderr, IR dumps, the reduced file) by handle, with offset, limit and grep. |
 
-Commands are argv arrays, never shell strings. The first element must be a tool found in a configured toolchain, such as `opt` or `circt-opt`, unless `allow_any_executable` is set. Use `{input}`, `{out}` and `{tmp}` as placeholders.
+Commands are argv arrays, never shell strings. The first element must be a tool found in a configured toolchain (such as `opt` or `circt-opt`) unless `allow_any_executable` is set. Use `{input}`, `{out}` and `{tmp}` as placeholders.
 
 ## When clang crashes
 
-When clang crashes, it prints the paths of a preprocessed source and a run script, such as `/tmp/foo-abc123.c` and `/tmp/foo-abc123.sh`. Pass the script, or the whole crash output, to `from_clang_crash`. It reruns the script's `clang -cc1` command, returns the crash signature and says where the crash is:
+When clang crashes it prints the paths of a preprocessed source and a run script (such as `/tmp/foo-abc123.c` and `/tmp/foo-abc123.sh`). Pass the script or the whole crash output to `from_clang_crash`. It reruns the script's `clang -cc1` command, returns the crash signature and says where the crash is:
 
-- `backend`: in the LLVM optimizer or code generator. irsmith emits IR with the same flags plus `-emit-llvm -disable-llvm-passes`, and checks that compiling that IR with the same flags and `-x ir` crashes the same way. llvm-reduce then reduces the IR.
-- `frontend`: in parsing, Sema or IR generation. cvise reduces the preprocessed source, if it is installed.
+- `backend`: in the LLVM optimizer or code generator. irsmith emits IR with the same flags plus `-emit-llvm -disable-llvm-passes` and checks that compiling that IR with the same flags and `-x ir` crashes the same way. llvm-reduce then reduces the IR.
+- `frontend`: in parsing, Sema or IR generation. cvise reduces the preprocessed source if it is installed.
 
-irsmith reads the stage from the stack trace when clang prints one. Unless that shows a frontend crash, it also emits the IR: if emitting it already crashes the same way, the crash is in the frontend. Apple clang prints no stack trace, so there the IR check alone decides. With `reduce: true`, the call also starts the reduce job. Each candidate must crash with the same signature, and `find_duplicates` takes the signature id as usual.
+irsmith reads the stage from the stack trace when clang prints one. It also emits the IR unless that shows a frontend crash. If emitting the IR already crashes the same way, the crash is in the frontend. Apple clang prints no stack trace, so there the IR check alone decides. With `reduce: true` the call also starts the reduce job. Each candidate must crash with the same signature. `find_duplicates` takes the signature id as usual.
 
-On [llvm/llvm-project#151623](https://github.com/llvm/llvm-project/issues/151623), a "Cannot select" error in the x86 backend, Apple clang 21's crash script was enough: irsmith placed the crash in the backend and reduced the 63-line IR to 12 lines around one SSE4.1 intrinsic call in 12 s.
+On [llvm/llvm-project#151623](https://github.com/llvm/llvm-project/issues/151623) (a "Cannot select" error in the x86 backend) Apple clang 21's crash script was enough: irsmith placed the crash in the backend and reduced the 63-line IR to 12 lines around one SSE4.1 intrinsic call in 12 s.
 
-irsmith runs the clang that the script names, which must be an absolute path to a file named `clang`, `clang++` or `clang-<version>`. With `toolchain` set, it runs that toolchain's clang instead.
+irsmith runs the clang that the script names. It must be an absolute path to a file named `clang`, `clang++` or `clang-<version>`. With `toolchain` set it runs that toolchain's clang instead.
 
 ## Checking a transformation with Alive2
 
-`prove` runs [Alive2](https://github.com/AliveToolkit/alive2)'s `alive-tv` on the IR before and after a transformation. Give it two files, one file and an `opt` pipeline, or one file with functions named `src` and `tgt`. For this file, where `@tgt` adds `nsw`:
+`prove` runs [Alive2](https://github.com/AliveToolkit/alive2)'s `alive-tv` on the IR before and after a transformation. Give it two files, one file and an `opt` pipeline, or one file with functions named `src` and `tgt`. For this file where `@tgt` adds `nsw`:
 
 ```llvm
 define i32 @src(i32 %x) {
@@ -89,15 +89,15 @@ define i32 @tgt(i32 %x) {
 }
 ```
 
-it returns verdict `incorrect`, reason `Target is more poisonous than source` and the input `i32 %x = #x7fffffff (2147483647)`, for which the source returns `#x80000000` and the target returns `poison`. `timeout_s` limits the whole run, and `smt_timeout_ms` and `smt_memory_mb` are passed to `alive-tv`. An SMT timeout gives verdict `unknown`.
+it returns verdict `incorrect`, reason `Target is more poisonous than source` and the input `i32 %x = #x7fffffff (2147483647)` for which the source returns `#x80000000` and the target returns `poison`. `timeout_s` limits the whole run. `smt_timeout_ms` and `smt_memory_mb` are passed to `alive-tv`. An SMT timeout gives verdict `unknown`.
 
-On [llvm/llvm-project#248754](https://github.com/llvm/llvm-project/issues/248754), where InstCombine puts `poison` into unused lanes of a `noundef` vector argument, the reporter's 9-line IR and the pipeline `instcombine` were enough: `prove` returned verdict `incorrect` in 0.2 s, named the function `f` and the reason `Source is more defined than target`, and showed the target ending in `UB triggered`.
+On [llvm/llvm-project#248754](https://github.com/llvm/llvm-project/issues/248754) (InstCombine puts `poison` into unused lanes of a `noundef` vector argument) the reporter's 9-line IR and the pipeline `instcombine` were enough. `prove` returned verdict `incorrect` in 0.2 s. It named the function `f` and the reason `Source is more defined than target` and showed the target ending in `UB triggered`.
 
-To get `alive-tv`, build LLVM with `-DLLVM_ENABLE_RTTI=ON -DLLVM_ENABLE_EH=ON`, then build Alive2 against it with `-DBUILD_TV=1` as its README shows. Set `IRSMITH_ALIVE_TV` to the `alive-tv` binary.
+To get `alive-tv`, build LLVM with `-DLLVM_ENABLE_RTTI=ON -DLLVM_ENABLE_EH=ON` and then build Alive2 against it with `-DBUILD_TV=1` as its README shows. Set `IRSMITH_ALIVE_TV` to the `alive-tv` binary.
 
 ## Configuration
 
-Environment variables: `IRSMITH_LLVM_BUILD`, `IRSMITH_CIRCT_BUILD`, `IRSMITH_STATE_DIR` (default `~/.cache/irsmith`), `IRSMITH_ALIVE_TV` and `IRSMITH_CONFIG`. Without them, irsmith looks for Homebrew LLVM, `/usr/lib/llvm-*` and tools on `PATH`. When `gh` is not logged in, `GITHUB_TOKEN` raises the GitHub search rate limit.
+Environment variables: `IRSMITH_LLVM_BUILD`, `IRSMITH_CIRCT_BUILD`, `IRSMITH_STATE_DIR` (default `~/.cache/irsmith`), `IRSMITH_ALIVE_TV` and `IRSMITH_CONFIG`. Without them irsmith looks for Homebrew LLVM, `/usr/lib/llvm-*` and tools on `PATH`. `GITHUB_TOKEN` raises the GitHub search rate limit when `gh` is not logged in.
 
 The config file is `$IRSMITH_CONFIG`, else `.irsmith.toml` in the working directory or a parent, else `~/.config/irsmith/config.toml`:
 
@@ -128,13 +128,13 @@ build_dir = "/path/to/circt/build"
 
 irsmith is not a sandbox. The compilers it runs, the inputs they read and the arguments an agent passes all run with your user's permissions, so they can read, write and run anything you can. Only use inputs and commands that you would run yourself. What irsmith does limit:
 
-- Flags that make a tool load a plugin and run its code are refused: `-load`, `-load-pass-plugin`, `-load-dialect-plugin`, `-fpass-plugin` and `-fplugin`, also after `-Xclang` or in a clang crash script. Set `allow_plugins = true` in the config file to allow them. This does not stop every way to run other code, such as a response file or llvm-reduce's `--test`.
-- Every child runs in its own process group. Timeouts, cancellation and server shutdown kill the whole tree, including children that called `setsid`.
-- Memory is limited by sampling the tree's RSS once a second, because macOS ignores memory rlimits.
+- Flags that make a tool load a plugin and run its code are refused: `-load`, `-load-pass-plugin`, `-load-dialect-plugin`, `-fpass-plugin` and `-fplugin`. They are also refused after `-Xclang` or in a clang crash script. Set `allow_plugins = true` in the config file to allow them. This does not stop every way to run other code (such as a response file or llvm-reduce's `--test`).
+- Every child runs in its own process group. Timeouts, cancellation and server shutdown kill the whole tree including children that called `setsid`.
+- Memory is limited by sampling the tree's RSS once a second because macOS ignores memory rlimits.
 - Children get an allowlisted environment (`PATH`, `HOME`, `LANG`, `CCACHE_*` and your `[env]` table). Tokens in the server's environment are not passed on.
-- Output streams are capped at 64 MiB each. Each job has a disk quota, and the state dir is capped at 10 GiB, with the oldest finished jobs removed first.
+- Output streams are capped at 64 MiB each. Each job has a disk quota. The state dir is capped at 10 GiB and the oldest finished jobs are removed first.
 - If the server dies, the next one kills the process groups it left behind.
-- `bisect` refuses to start on a tree with uncommitted changes to tracked files, during a bisect, rebase or merge, or with a build that is not Ninja. It checks that the tree is still clean before each checkout and stops if you edited a file. At the end, including on cancel, it puts HEAD back on your branch. Only one bisect runs per repository. If the server dies mid-bisect, the next server restores the branch on startup.
+- `bisect` refuses to start on a tree with uncommitted changes to tracked files, during a bisect, rebase or merge, or with a build that is not Ninja. It checks that the tree is still clean before each checkout and stops if you edited a file. At the end (including on cancel) it puts HEAD back on your branch. Only one bisect runs per repository. If the server dies mid-bisect the next server restores the branch on startup.
 - GitHub access is read-only. `gh` runs only `auth status` and `search issues`, and HTTP requests are GET requests to the issue search endpoint. `gh` is the only child that receives `GH_TOKEN` or `GITHUB_TOKEN`.
 
 ## Planned
@@ -150,8 +150,8 @@ Not done yet:
 uv run pytest
 ```
 
-The integration tests use the builds in `IRSMITH_LLVM_BUILD` and `IRSMITH_CIRCT_BUILD` and the `alive-tv` in `IRSMITH_ALIVE_TV`, and are skipped when those are missing. The clang tests use the clang in `IRSMITH_LLVM_BUILD`, else the one on `PATH`.
+The integration tests use the builds in `IRSMITH_LLVM_BUILD` and `IRSMITH_CIRCT_BUILD` and the `alive-tv` in `IRSMITH_ALIVE_TV`. They are skipped when those are missing. The clang tests use the clang in `IRSMITH_LLVM_BUILD` or else the one on `PATH`.
 
 ## License
 
-MIT or Apache-2.0, at your option.
+MIT or Apache-2.0 at your option.
