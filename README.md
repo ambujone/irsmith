@@ -154,4 +154,4 @@ The integration tests use the builds in `IRSMITH_LLVM_BUILD` and `IRSMITH_CIRCT_
 
 ## License
 
-MIT or Apache-2.0 at your option.
+[MIT](LICENSE)
